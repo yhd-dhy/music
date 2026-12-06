@@ -1,3 +1,8 @@
+[h3R3 - 忘不掉的你.mp3](https://github.com/user-attachments/files/35932107/h3R3.-.mp3)
+[Aioz,张天枢,刘思达 - 算了吧.mp3](https://github.com/user-attachments/files/35932106/Aioz.-.mp3)
+[h3R3 - 再等冬天(Memories).mp3](https://github.com/user-attachments/files/35932104/h3R3.-.Memories.mp3)
+[队长 - 予你.mp3](https://github.com/user-attachments/files/35932100/-.mp3)
+[马也_Crabbit - 海屿你.mp3](https://github.com/user-attachments/files/35932090/_Crabbit.-.mp3)
 [薛之谦 - 天外来物.mp3](https://github.com/user-attachments/files/35848924/-.mp3)
 [薛之谦 - 我好像在哪见过你.mp3](https://github.com/user-attachments/files/35848923/-.mp3)
 [尹美莱 _ Tiger JK _ Bizzy - ANGEL (天使).mp3](https://github.com/user-attachments/files/35848922/_.Tiger.JK._.Bizzy.-.ANGEL.mp3)
