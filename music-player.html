@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -336,8 +336,53 @@
   .toast.show{opacity:1;transform:translate(-50%,0)}
   .toast.err{border-color:rgba(255,107,129,.45);color:#ffb3bf}
 
+  /* ---------- lyrics ---------- */
+  .now-btn{
+    margin-left:auto;flex:none;display:grid;place-items:center;width:30px;height:30px;
+    border-radius:9px;color:var(--muted);transition:all .16s;
+  }
+  .now-btn:hover{color:var(--text);background:rgba(255,255,255,.07)}
+  .now-btn.on{color:var(--accent);background:rgba(79,209,255,.1)}
+  .now-btn svg{width:17px;height:17px}
+
+  .lyr-pane{
+    position:fixed;top:0;right:0;bottom:118px;z-index:36;width:min(380px,100vw);
+    display:flex;flex-direction:column;
+    background:linear-gradient(180deg, rgba(11,16,26,.95), rgba(6,9,15,.98));
+    -webkit-backdrop-filter:blur(26px);backdrop-filter:blur(26px);
+    border-left:1px solid var(--line);box-shadow:-28px 0 70px rgba(0,0,0,.5);
+    transform:translateX(103%);visibility:hidden;
+    transition:transform .28s cubic-bezier(.2,.72,.18,1), visibility 0s linear .28s;
+  }
+  .lyr-pane.open{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.2,.72,.18,1)}
+  .lyr-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px 16px 12px;border-bottom:1px solid var(--line)}
+  .lyr-meta{min-width:0}
+  .lyr-title{font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lyr-artist{margin-top:3px;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lyr-actions{display:flex;gap:4px;flex:none}
+  .lyr-body{flex:1;overflow-y:auto;padding:16px 18px 28px;scrollbar-width:thin}
+  .lyr-line{padding:6px 4px;border-radius:8px;font-size:13.5px;line-height:1.62;color:var(--muted);transition:color .2s, opacity .2s, background .15s}
+  .lyr-line.timed{cursor:pointer}
+  .lyr-line.timed:hover{color:#cfeeff;background:rgba(79,209,255,.07)}
+  .lyr-line.cur{color:#e8faff;font-size:15.5px;font-weight:650;text-shadow:0 0 22px rgba(79,209,255,.3)}
+  .lyr-line.past{opacity:.45}
+  .lyr-hint{font-size:12px;line-height:1.9;color:var(--muted-2);padding:6px 2px}
+  .lyr-hint code{font-size:11px;color:#bfe9ff;background:rgba(79,209,255,.09);padding:1px 5px;border-radius:5px}
+  .lyr-foot{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line);flex-wrap:wrap}
+
+  .btn.sm{height:30px;padding:0 11px;border-radius:9px;font-size:11.5px;font-weight:500}
+  .row-inline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .fs-range{width:120px}
+  .fs-val{font-size:11.5px;color:var(--muted-2);min-width:40px;font-variant-numeric:tabular-nums}
+  .color-pick{width:30px;height:30px;border-radius:8px;overflow:hidden;border:1px solid var(--line);display:inline-flex;cursor:pointer;flex:none}
+  .color-pick input{width:44px;height:44px;margin:-8px;border:0;background:none;cursor:pointer;padding:0}
+  .badge{display:inline-flex;align-items:center;height:20px;padding:0 9px;border-radius:999px;font-size:11px;color:var(--muted);background:rgba(255,255,255,.06);border:1px solid var(--line);white-space:nowrap;flex:none}
+  .badge.on{color:#9ff2c3;background:rgba(72,232,160,.12);border-color:rgba(72,232,160,.35)}
+  .lrc-area{width:100%;min-height:210px;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.75}
+
   @media (max-width:820px){
     body{padding-bottom:150px}
+    .lyr-pane{width:100%;bottom:150px}
     .topbar{padding:11px 14px;gap:12px}
     .brand{width:100%}
     .source{width:100%}
@@ -351,6 +396,93 @@
     .row{padding:8px 8px}
     .time{min-width:28px;font-size:10.5px}
     .via{display:none}
+  }
+</style>
+<style id="floatCss">
+  /* 桌面悬浮歌词：样式必须自包含，会被复制进独立小窗 */
+  .float-card{
+    --fc-fs:28px;--fc-color:#eaf6ff;
+    display:flex;flex-direction:column;justify-content:center;gap:2px;
+    width:100%;height:100vh;box-sizing:border-box;padding:10px 18px 8px;
+    margin:0;overflow:hidden;user-select:none;
+    background:radial-gradient(560px 240px at 50% -20%, rgba(79,209,255,.16), transparent 70%), linear-gradient(180deg,#0a0f18,#05080e);
+    color:var(--fc-color);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .float-card[hidden]{display:none !important}
+  .fc-title{font-size:10.5px;letter-spacing:.12em;color:rgba(255,255,255,.42);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
+  .fc-lines{display:flex;flex-direction:column;gap:2px;justify-content:center;min-height:0}
+  .fc-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35;transition:color .2s, opacity .2s}
+  .fc-side{font-size:calc(var(--fc-fs) * .6);color:var(--fc-color);opacity:.34}
+  .fc-cur{font-size:var(--fc-fs);font-weight:650;color:var(--fc-color);text-shadow:0 0 26px rgba(120,200,255,.28);letter-spacing:.01em}
+  .fc-bar{display:flex;align-items:center;gap:6px;margin-top:8px;opacity:.85}
+  .fc-btn{
+    display:grid;place-items:center;min-width:30px;height:26px;padding:0 7px;border-radius:8px;
+    color:rgba(255,255,255,.8);background:rgba(255,255,255,.06);
+    font-size:12px;line-height:1;transition:all .15s;
+  }
+  .fc-btn:hover{background:rgba(255,255,255,.14);color:#fff}
+  .fc-play{background:linear-gradient(135deg,#4fd1ff,#9b8cff);color:#04121b;font-weight:700}
+  .fc-sm{font-size:11px;font-family:ui-monospace,Consolas,monospace}
+  .fc-sep{flex:1}
+  .fc-color{width:26px;height:26px;border-radius:8px;overflow:hidden;border:1px solid rgba(255,255,255,.14);display:inline-flex;flex:none;cursor:pointer}
+  .fc-color input{width:40px;height:40px;margin:-7px;border:0;padding:0;background:none;cursor:pointer}
+</style>
+<style>
+  /* 内嵌桌面歌词条：QQ 音乐式，透明地浮在页面最上层 */
+  #deskBar{
+    --dk-fs:28px;--dk-color:#eaf6ff;
+    position:fixed;left:50%;bottom:150px;transform:translateX(-50%);
+    z-index:70;display:flex;flex-direction:column;align-items:center;gap:2px;
+    max-width:min(960px,94vw);padding:10px 26px 6px;border-radius:18px;
+    user-select:none;cursor:grab;touch-action:none;
+  }
+  #deskBar[hidden]{display:none}
+  #deskBar.locked{cursor:default;pointer-events:none}
+  #deskBar.dragging{cursor:grabbing}
+  .dk-cur{
+    font-size:var(--dk-fs);font-weight:800;letter-spacing:.02em;line-height:1.25;
+    color:var(--dk-color);text-shadow:0 2px 14px rgba(0,0,0,.9),0 0 2px rgba(0,0,0,.8);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
+  }
+  .dk-next{
+    font-size:calc(var(--dk-fs) * .5);color:var(--dk-color);opacity:.72;
+    text-shadow:0 1px 8px rgba(0,0,0,.85);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
+  }
+  .dk-ctl{
+    display:flex;align-items:center;gap:2px;margin-top:6px;padding:3px 6px;border-radius:12px;
+    background:rgba(8,14,26,.9);border:1px solid rgba(110,170,255,.25);
+    backdrop-filter:blur(8px);box-shadow:0 6px 22px rgba(0,0,0,.45);
+    opacity:0;visibility:hidden;transition:opacity .15s ease,visibility .15s;
+  }
+  #deskBar:hover .dk-ctl,#deskBar.showctl .dk-ctl{opacity:1;visibility:visible}
+  #deskBar.locked .dk-ctl{display:none}
+  /* 原生透明桌面歌词状态徽标 */
+  .nbadge{display:inline-flex;align-items:center;gap:6px;font-size:12px;letter-spacing:.4px;color:var(--muted);
+    border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:4px 10px;transition:all .2s}
+  .nbadge::before{content:'';width:7px;height:7px;border-radius:50%;background:#8aa0b8;box-shadow:0 0 0 3px rgba(138,160,184,.12)}
+  .nbadge.on{color:#7ff0c0;border-color:rgba(124,240,192,.45);background:rgba(124,240,192,.08)}
+  .nbadge.on::before{background:#55e8a0;box-shadow:0 0 10px rgba(85,232,160,.8)}
+  .dk-btn{
+    border:0;background:transparent;color:#cfe6ff;font-size:14px;line-height:1;
+    padding:7px 9px;border-radius:8px;cursor:pointer;font-family:inherit;
+  }
+  .dk-btn:hover{background:rgba(111,211,255,.16);color:#fff}
+  .dk-btn.dk-play{background:linear-gradient(135deg,#4fd1ff,#9b8cff);color:#04121b;font-weight:800}
+  .dk-btn.dk-play:hover{filter:brightness(1.08);color:#04121b}
+  .dk-btn.dk-sm{font-size:11px;font-weight:700;padding:7px 6px;color:#9fb4cf}
+  .dk-btn.on{color:#8ff0ff}
+  .dk-color{
+    display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;
+    border-radius:8px;border:1px solid rgba(110,170,255,.3);overflow:hidden;cursor:pointer;
+  }
+  .dk-color input{width:42px;height:42px;border:0;padding:0;margin:-8px;background:transparent;cursor:pointer}
+  .dk-sep{width:1px;height:16px;background:rgba(110,170,255,.25);margin:0 4px}
+  @media (max-width:760px){
+    #deskBar{max-width:96vw;padding:8px 12px}
+    .dk-next{display:none}
   }
 </style>
 </head>
@@ -379,6 +511,7 @@
     <div class="field"><label>仓库</label><input id="repoInput" spellcheck="false" placeholder="owner/repo" autocomplete="off"></div>
     <div class="field branch"><label>分支</label><input id="branchInput" spellcheck="false" list="branchList" placeholder="main" autocomplete="off"><datalist id="branchList"></datalist></div>
     <button id="loadBtn" class="btn primary">载入</button>
+    <button id="deskPipBtn" class="btn" title="启动 / 连接透明桌面歌词程序（桌面歌词.exe）">桌面歌词</button>
     <button id="gearBtn" class="btn icon" title="设置（S）" aria-label="设置">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z"/>
@@ -428,6 +561,11 @@
       <div class="title" id="npTitle">未在播放</div>
       <div class="artist" id="npArtist">选择一个分支开始</div>
     </div>
+    <button class="now-btn" id="lyrBtn" title="歌词（L）" aria-label="歌词">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 7h16"/><path d="M4 12h10"/><path d="M4 17h7"/>
+      </svg>
+    </button>
   </div>
 
   <div class="center">
@@ -481,6 +619,85 @@
   </div>
 </footer>
 
+<aside class="lyr-pane" id="lyrPane" aria-label="歌词" aria-hidden="true">
+  <div class="lyr-head">
+    <div class="lyr-meta">
+      <div class="lyr-title" id="lyrTitle">歌词</div>
+      <div class="lyr-artist" id="lyrArtist"></div>
+    </div>
+    <div class="lyr-actions">
+      <button class="icon-btn" id="lyrFloat" title="桌面歌词：始终置顶的歌词小窗（F）" aria-label="桌面歌词">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="lyrClose" title="关闭歌词（L）" aria-label="关闭歌词">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="lyr-body" id="lyrBody"></div>
+  <div class="lyr-foot">
+    <label class="btn sm">导入 .lrc<input type="file" id="lyrFile" accept=".lrc,.txt,text/plain" hidden></label>
+    <button class="btn sm" id="lyrPaste">粘贴歌词</button>
+    <button class="btn sm" id="lyrReload">重新获取</button>
+  </div>
+</aside>
+
+<div class="float-card" id="floatCard" hidden>
+  <div class="fc-title" id="fcTitle">未在播放</div>
+  <div class="fc-lines">
+    <div class="fc-line fc-side" id="fcPrev"></div>
+    <div class="fc-line fc-cur" id="fcCur">桌面歌词</div>
+    <div class="fc-line fc-side" id="fcNext"></div>
+  </div>
+  <div class="fc-bar">
+    <button class="fc-btn" id="fcPrevBtn" title="上一首">⏮</button>
+    <button class="fc-btn fc-play" id="fcPlayBtn" title="播放 / 暂停">▶</button>
+    <button class="fc-btn" id="fcNextBtn" title="下一首">⏭</button>
+    <span class="fc-sep"></span>
+    <button class="fc-btn fc-sm" id="fcMinus" title="字号减小">A−</button>
+    <button class="fc-btn fc-sm" id="fcPlus" title="字号增大">A＋</button>
+    <label class="fc-color" title="歌词颜色"><input type="color" id="fcColor" value="#eaf6ff"></label>
+    <button class="fc-btn" id="fcClose" title="关闭悬浮歌词">×</button>
+  </div>
+</div>
+
+<!-- 内嵌桌面歌词条（QQ 音乐式）：浮在页面上层，可拖动 / 锁定穿透 / 调字号颜色 -->
+<div id="deskBar" hidden>
+  <div class="dk-cur" id="dkCur">♪</div>
+  <div class="dk-next" id="dkNext"></div>
+  <div class="dk-ctl" id="dkCtl">
+    <button class="dk-btn" id="dkPrev" title="上一首 (P)">⏮</button>
+    <button class="dk-btn dk-play" id="dkPlay" title="播放 / 暂停 (空格)">▶</button>
+    <button class="dk-btn" id="dkNextBtn" title="下一首 (N)">⏭</button>
+    <span class="dk-sep"></span>
+    <button class="dk-btn dk-sm" id="dkMinus" title="字号 −">A−</button>
+    <button class="dk-btn dk-sm" id="dkPlus" title="字号 ＋">A＋</button>
+    <label class="dk-color" title="歌词颜色"><input type="color" id="dkColor" value="#eaf6ff"></label>
+    <span class="dk-sep"></span>
+    <button class="dk-btn" id="dkLock" title="锁定（鼠标穿透，连按两次 Esc 解锁）">🔓</button>
+    <button class="dk-btn" id="dkClose" title="关闭歌词条 (W)">✕</button>
+  </div>
+</div>
+
+<dialog id="lrcDlg">
+  <div class="dlg-head">
+    <h2 id="lrcDlgTitle">粘贴歌词</h2>
+    <button class="btn icon" id="lrcDlgClose" aria-label="关闭">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="dlg-body">
+    <div class="hint">支持标准 LRC（带 <code>[mm:ss.xx]</code> 时间轴，会自动滚动高亮）；纯文本也可以，会整段显示。</div>
+    <textarea class="inp lrc-area" id="lrcText" spellcheck="false" placeholder="[00:12.30]第一句歌词&#10;[00:18.60]第二句歌词"></textarea>
+    <div class="row-inline" style="justify-content:flex-end">
+      <button class="btn" id="lrcDlgCancel">取消</button>
+      <button class="btn primary" id="lrcDlgSave">保存到本地</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="settings">
   <div class="dlg-head">
     <h2>设置</h2>
@@ -507,7 +724,42 @@
 
     <div class="group">
       <label class="switch"><span>后台预读每首歌的时长</span><input type="checkbox" id="preloadChk" checked></label>
-      <label class="switch"><span>随机播放</span><input type="checkbox" id="shuffleChk"></label>
+      <label class="switch"><span>随机播放（洗牌：一轮内不重复）</span><input type="checkbox" id="shuffleChk"></label>
+    </div>
+
+    <div class="group">
+      <div class="lbl">桌面歌词条（内嵌网页）</div>
+      <div class="row-inline">
+        <label class="switch" style="margin:0"><span>显示歌词条</span><input type="checkbox" id="deskShowChk"></label>
+        <button class="btn" id="deskResetPos" style="margin-left:auto">恢复默认位置</button>
+      </div>
+      <div class="row-inline" style="margin-top:8px">
+        <span class="hint">字号</span>
+        <input type="range" class="fs-range" id="deskFs" min="14" max="64" step="1" value="28" aria-label="歌词条字号">
+        <span class="fs-val" id="deskFsVal">28px</span>
+        <label class="color-pick" title="歌词条颜色"><input type="color" id="deskColor" value="#eaf6ff"></label>
+      </div>
+      <div class="row-inline" style="margin-top:8px">
+        <label class="switch" style="margin:0"><span>锁定（鼠标穿透，不挡点页面）</span><input type="checkbox" id="deskLockChk2"></label>
+      </div>
+      <label class="switch" style="margin-top:10px"><span>播放时自动打开浏览器置顶小窗（画中画）</span><input type="checkbox" id="floatAutoChk"></label>
+      <div class="row-inline" style="margin-top:10px">
+        <button class="btn primary" id="deskPipBtn2">打开桌面歌词</button>
+      </div>
+      <div class="hint">点「打开桌面歌词」会启动本机同目录的 <code>桌面歌词.exe</code>（透明、无边框、鼠标穿透、始终盖在其他窗口之上），并由本页面控制播放 / 暂停 / 切歌 / 字号颜色。首次使用请先双击 <code>桌面歌词.exe</code> 一次：它会自动把网页启动协议登记到当前用户，之后网页按钮即可一键启动；若登记失败，可双击同目录的「注册网页启动协议.bat」。</div>
+      <div class="hint">歌词条直接叠在播放器页面上，可随意拖动；悬停出现控制条（上一首 / 播放 / 下一首 / 字号 / 颜色 / 锁定 / 关闭）。锁定后鼠标穿透，连按两次 <span class="kbd">Esc</span> 或在设置里取消勾选即可解锁。位置与样式会记住。按 <span class="kbd">F</span> 或歌词面板右上角的小窗按钮，可另开一个浏览器自带的置顶小窗（画中画）。</div>
+    </div>
+
+    <div class="hr"></div>
+
+    <div class="group" id="nativeGroup">
+      <div class="lbl">透明 · 无边框 · 鼠标穿透桌面歌词（原生程序）</div>
+      <div class="row-inline" style="justify-content:space-between;margin-bottom:2px">
+        <span class="nbadge" id="nativeBadge">未启用</span>
+        <button class="btn" id="nativeCheckBtn">检测连接</button>
+      </div>
+      <label class="switch" style="margin-top:8px"><span>启用（自动连接并实时同步歌词 / 播放状态）</span><input type="checkbox" id="nativeAutoChk"></label>
+      <div class="hint" id="nativeHint">点页面右上角「桌面歌词」或上面的「打开桌面歌词」，就会启动 桌面歌词.exe（若已在运行则直接连接）：窗口透明、无边框、不挡鼠标点击，始终盖在其他窗口上面。本页启用后会以约 150ms 的频率连接它，歌词行、播放状态、字号、颜色、锁定都会实时双向同步；窗内按钮也能直接控制本页播放 / 暂停 / 切歌。程序自带快捷键：<span class="kbd">Ctrl+Alt+L</span> 锁定/解锁，<span class="kbd">Ctrl+Alt+Q</span> 退出。</div>
     </div>
 
     <div class="hr"></div>
@@ -524,11 +776,23 @@
     </div>
 
     <div class="group">
+      <div class="lbl">歌词怎么配</div>
+      <input class="inp" id="lrcBranchInput" placeholder="歌词分支（留空 = 自动识别名为 lyrics 的分支）" spellcheck="false">
+      <div class="hint">
+        0. 推荐：新建一个名为 <code>lyrics</code> 的分支专门放歌词，<code>.lrc</code> 文件名与音乐文件名相同（<code>歌手 - 歌名.lrc</code>，也兼容只写 <code>歌名.lrc</code>；放分支里任意目录都行，推荐 <code>lyrics/歌手 - 歌名.lrc</code>）。本页会自动识别 <code>lyrics</code> 分支并优先在那里匹配歌词，匹配不到再回退到歌曲所在分支；也可以在上面输入框填其它歌词分支名。如果 GitHub 不接受 <code>.lrc</code> 扩展名，把文件改名为 <code>歌手 - 歌名.lrc.txt</code> 或 <code>歌手 - 歌名.txt</code> 即可，同样能识别；也可以把所有歌词写进一个 <code>lyrics.json</code>。<strong>还可以在歌词分支的 <code>README.md</code> 里写 <code>[歌手 - 歌名.txt](附件链接)</code> 并贴歌词/附件，本页会读取链接里的 txt（支持 GBK 编码）或内联 LRC 文本。</strong><br>
+        1. 在分支根目录放 <code>lyrics.json</code>：<code>{"歌名": "[00:01.00]歌词…"}</code>；<br>
+        2. 或建 <code>lyrics/</code> 目录，放与音乐文件同名的 <code>.lrc</code>（例如 <code>lyrics/歌手 - 歌名.lrc</code>）；<br>
+        3. 临时用：在歌词面板里点「导入 .lrc」或「粘贴歌词」，只保存在本机浏览器。
+      </div>
+    </div>
+
+    <div class="group">
       <div class="lbl">快捷键</div>
       <div class="hint">
         <span class="kbd">空格</span> 播放/暂停 · <span class="kbd">←</span><span class="kbd">→</span> 快退/快进 5 秒 ·
         <span class="kbd">↑</span><span class="kbd">↓</span> 音量 · <span class="kbd">N</span> 下一首 · <span class="kbd">P</span> 上一首 ·
-        <span class="kbd">S</span> 随机 · <span class="kbd">R</span> 循环 · <span class="kbd">M</span> 静音 · <span class="kbd">/</span> 搜索
+        <span class="kbd">S</span> 随机 · <span class="kbd">R</span> 循环 · <span class="kbd">M</span> 静音 · <span class="kbd">/</span> 搜索 ·
+        <span class="kbd">L</span> 歌词 · <span class="kbd">F</span> 浏览器小窗 · <span class="kbd">W</span> 歌词条 · 锁定后连按两次 <span class="kbd">Esc</span> 解锁 · 「桌面歌词」按钮启动 桌面歌词.exe
       </div>
     </div>
   </div>
@@ -599,7 +863,33 @@
     idx: -1,
     branchList: [],
     directOK: null,                            // 直连探测结果
-    loadGen: 0
+    loadGen: 0,
+
+    /* 随机播放：洗牌袋 + 播放历史 */
+    bag: [],
+    bagRound: 0,
+    hist: [],
+
+    /* 歌词 */
+    lyr: { track: null, lines: [], cur: -1, status: 'idle', src: '', pending: false },
+    lyrOpen: LS.get('mp.lyrOpen', false),
+    lrcBranch: LS.get('mp.lrcBranch', ''),   // 指定歌词所在分支，留空自动识别 lyrics 分支
+    _lrcBranchResolved: '',
+
+    /* 桌面歌词 / 悬浮小窗 */
+    float: {
+      fs: LS.get('mp.float.fs', 28),
+      color: LS.get('mp.float.color', '#eaf6ff'),
+      locked: LS.get('mp.float.locked', false),
+      auto: LS.get('mp.float.auto', false)
+    },
+
+    /* 内嵌桌面歌词条 */
+    desk: {
+      show: LS.get('mp.desk.show', true),
+      x: LS.get('mp.desk.x', null),
+      y: LS.get('mp.desk.y', null)
+    }
   };
 
   const audioState = { playing: false, failed: false, currentSrc: '', cands: [], candIdx: 0, tried: 0 };
@@ -647,6 +937,38 @@
     } finally {
       clearTimeout(timer);
       ctrls.forEach((c) => { try { c.abort(); } catch (e) {} });
+    }
+  }
+
+  // 抓原始字节：用于歌词附件（可能是 GBK 编码，不能先按 UTF-8 解码）
+  async function anyBytes(urls, ms) {
+    const list = urls.filter((u, i) => u && urls.indexOf(u) === i);
+    if (!list.length) throw new Error('no url');
+    const ctrls = list.map(() => new AbortController());
+    const timer = setTimeout(() => ctrls.forEach((c) => c.abort()), ms || 9000);
+    try {
+      return await Promise.any(list.map((u, i) => (async () => {
+        const res = await fetch(u, { signal: ctrls[i].signal, cache: 'no-store', redirect: 'follow' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return await res.arrayBuffer();
+      })()));
+    } finally {
+      clearTimeout(timer);
+      ctrls.forEach((c) => { try { c.abort(); } catch (e) {} });
+    }
+  }
+
+  // 先按严格 UTF-8 解码；不合法时改用 GBK（记事本旧版保存的中文 txt 常见）
+  function decodeTextSmart(buf) {
+    if (!buf) return '';
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(buf);
+    } catch (e) {
+      try { return new TextDecoder('gbk').decode(buf); }
+      catch (e2) {
+        try { return new TextDecoder('utf-8').decode(buf); }
+        catch (e3) { return ''; }
+      }
     }
   }
 
@@ -769,6 +1091,7 @@
     return Object.assign({
       title: sp.title || base,
       artist: sp.artist,
+      file: base,
       url,
       alts: alts && alts.length ? alts : [url],
       duration: null,
@@ -959,7 +1282,9 @@
   function renderChips() {
     const box = $('#branchChips');
     box.innerHTML = '<span class="tag-label">分支</span>';
-    const names = state.branchList.length ? state.branchList : [state.branch];
+    const lb = dedicatedLyricsBranch();
+    const names = (state.branchList.length ? state.branchList : [state.branch])
+      .filter((n) => n === state.branch || !lb || n.toLowerCase() !== lb.toLowerCase());
     names.slice(0, 14).forEach((name) => {
       const b = document.createElement('button');
       b.className = 'chip' + (name === state.branch ? ' on' : '');
@@ -967,6 +1292,13 @@
       b.addEventListener('click', () => switchBranch(name));
       box.appendChild(b);
     });
+    if (lb && lb.toLowerCase() !== state.branch.toLowerCase() && state.branchList.length) {
+      const s = document.createElement('span');
+      s.className = 'hint';
+      s.style.marginLeft = '4px';
+      s.textContent = '歌词来自 ' + lb + ' 分支';
+      box.appendChild(s);
+    }
     if (!state.branchList.length) {
       const s = document.createElement('span');
       s.className = 'hint';
@@ -990,9 +1322,14 @@
     state.branch = branch;
     LS.set('mp.branch', branch);
     $('#branchInput').value = branch;
+    lrcBranchCacheClear();
+    state._lrcBranchResolved = dedicatedLyricsBranch();
     $('#search').value = '';
     state.tracks = [];
     state.idx = -1;
+    state.bag = [];
+    state.bagRound = 0;
+    state.hist = [];
     audio.pause();
     audio.removeAttribute('src');
     audio.load();
@@ -1000,6 +1337,7 @@
     audioState.playing = false;
     updatePlayIcon();
     renderNow();
+    resetLyrics();
     markPlaying();
     listEl.innerHTML = '';
     emptyEl.classList.remove('show');
@@ -1091,6 +1429,8 @@
     pauseIcon.style.display = playing ? 'block' : 'none';
     $('#cover').classList.toggle('spin', playing);
     markPlaying();
+    syncFloatPlayIcon();
+    deskRefresh();
   }
 
   function setVia(label) {
@@ -1111,6 +1451,8 @@
     const t = state.tracks[i];
     if (!t) return;
     state.idx = i;
+    if (!opts.fromHistory) recordHistory(i);
+    state.bag = state.bag.filter((x) => x !== i);
     audioState.failed = false;
     const cands = candidates(t);
     audioState.cands = cands;
@@ -1134,6 +1476,7 @@
         }
       });
     }
+    ensureLyrics();
   }
 
   function togglePlay() {
@@ -1141,39 +1484,90 @@
     if (state.idx < 0) { playAt(state.view.length ? state.view[0] : 0); return; }
     if (audio.paused) {
       if (!audio.src) { playAt(state.idx); return; }
-      audio.play().catch(() => {});
+      audio.play().catch((err) => {
+        if (err && err.name === 'NotAllowedError') toast('浏览器拦截了自动播放：请直接点播放键或主页面播放', true);
+      });
     } else {
       audio.pause();
     }
   }
 
+  /* ------------------------------ 随机播放：洗牌袋 ------------------------------ */
+  // 每一轮把全部歌曲洗一遍再依次播放，一轮内绝不重复；
+  // 洗牌时排除当前曲，所以切歌瞬间也不会“随机到正在听的这首”。
+  function resetShuffle(avoid) {
+    const n = state.tracks.length;
+    const bag = [];
+    for (let i = 0; i < n; i++) if (i !== avoid) bag.push(i);
+    for (let i = bag.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = bag[i]; bag[i] = bag[j]; bag[j] = tmp;
+    }
+    state.bag = bag;
+    state.bagRound = 0;
+  }
+
+  function recordHistory(i) {
+    const h = state.hist;
+    if (!h.length || h[h.length - 1] !== i) h.push(i);
+    if (h.length > 400) h.splice(0, 200);
+  }
+
+  function nextShuffleIndex(manual) {
+    const n = state.tracks.length;
+    if (!n) return -1;
+    if (!state.bag.length) {
+      // 一轮放完：随机 + 循环关 → 停；手动切歌或循环开 → 重洗再来一轮
+      if (!manual && state.repeat === 'off' && state.bagRound > 0) return -1;
+      resetShuffle(state.idx);
+      state.bagRound++;
+    }
+    const i = state.bag.pop();
+    return i == null ? -1 : i;
+  }
+
+  function prevFromHistory() {
+    const h = state.hist;
+    while (h.length && h[h.length - 1] === state.idx) h.pop();
+    const i = h.pop();
+    return i == null ? -1 : i;
+  }
+
   function step(delta) {
     const n = state.tracks.length;
     if (!n) return;
-    if (state.shuffle && n > 1) {
-      let j = state.idx;
-      while (j === state.idx) j = Math.floor(Math.random() * n);
-      playAt(j);
+    if (delta > 0) {
+      const i = state.shuffle ? nextShuffleIndex(true) : (state.idx + 1) % n;
+      if (i >= 0) playAt(i);
       return;
     }
-    const next = (state.idx + delta + n) % n;
-    playAt(next);
+    let i = -1;
+    if (state.shuffle) {
+      i = prevFromHistory();
+      if (i >= 0) { playAt(i, { fromHistory: true }); return; }
+    }
+    i = (state.idx - 1 + n) % n;
+    playAt(i);
   }
 
   function onEnded() {
+    if (!state.tracks.length) return;
     if (state.repeat === 'one') {
       audio.currentTime = 0;
       audio.play().catch(() => {});
       return;
     }
-    if (state.shuffle) { step(1); return; }
-    const last = state.idx === state.tracks.length - 1;
-    if (last && state.repeat === 'off') {
+    if (state.shuffle) {
+      const i = nextShuffleIndex(false);
+      if (i >= 0) { playAt(i); return; }
       audioState.playing = false;
       updatePlayIcon();
       return;
     }
-    step(1);
+    if (state.idx + 1 < state.tracks.length) { playAt(state.idx + 1); return; }
+    if (state.repeat === 'all') { playAt(0); return; }
+    audioState.playing = false;
+    updatePlayIcon();
   }
 
   /* 加载失败：自动换下一个候选地址（直连 ↔ 代理） */
@@ -1206,7 +1600,7 @@
     if (row) row.classList.add('failed');
   }
 
-  audio.addEventListener('play', () => { audioState.playing = true; updatePlayIcon(); syncMediaSession(); });
+  audio.addEventListener('play', () => { audioState.playing = true; updatePlayIcon(); syncMediaSession(); tickLyrics(true); });
   audio.addEventListener('pause', () => { audioState.playing = false; updatePlayIcon(); });
   audio.addEventListener('ended', onEnded);
   audio.addEventListener('error', onAudioError);
@@ -1230,6 +1624,7 @@
     if (dragRatio != null) return;
     const d = audio.duration;
     if (isFinite(d) && d > 0) paintBar(audio.currentTime / d, audio.currentTime);
+    tickLyrics();
   });
 
   audio.addEventListener('progress', () => {
@@ -1319,6 +1714,7 @@
     const r = ratioOf(e);
     dragRatio = null;
     if (isFinite(audio.duration)) audio.currentTime = r * audio.duration;
+    tickLyrics(true);
   };
   bar.addEventListener('pointerup', endDrag);
   bar.addEventListener('pointercancel', () => { dragRatio = null; });
@@ -1356,18 +1752,14 @@
   });
 
   /* ------------------------------ 按钮 ------------------------------ */
-  $('#playBtn').addEventListener('click', togglePlay);
+  $('#playBtn').addEventListener('click', userTogglePlay);
   $('#prevBtn').addEventListener('click', () => {
     if (audio.currentTime > 3 && state.idx >= 0) { audio.currentTime = 0; return; }
     step(-1);
   });
   $('#nextBtn').addEventListener('click', () => step(1));
 
-  $('#shuffleBtn').addEventListener('click', () => {
-    state.shuffle = !state.shuffle;
-    LS.set('mp.shuffle', state.shuffle);
-    syncToggles();
-  });
+  $('#shuffleBtn').addEventListener('click', () => applyShuffle(!state.shuffle));
 
   $('#repeatBtn').addEventListener('click', () => {
     state.repeat = state.repeat === 'off' ? 'all' : state.repeat === 'all' ? 'one' : 'off';
@@ -1381,6 +1773,17 @@
     $('#repeatBtn').classList.toggle('on', state.repeat !== 'off');
     $('#repeatOneIcon').style.display = state.repeat === 'one' ? 'block' : 'none';
     $('#repeatIcon').style.display = state.repeat === 'one' ? 'none' : 'block';
+  }
+
+  // 开关随机播放；打开时以当前曲为起点重新洗牌，一轮内不重复
+  function applyShuffle(on) {
+    state.shuffle = !!on;
+    LS.set('mp.shuffle', state.shuffle);
+    if (state.shuffle && state.idx >= 0) {
+      state.hist = [state.idx];
+      resetShuffle(state.idx);
+    }
+    syncToggles();
   }
 
   listEl.addEventListener('click', (e) => {
@@ -1427,6 +1830,13 @@
     dl.innerHTML = '';
     list.forEach((n) => { const o = document.createElement('option'); o.value = n; dl.appendChild(o); });
     renderChips();
+    const lbNow = dedicatedLyricsBranch();
+    if (lbNow !== state._lrcBranchResolved) {
+      state._lrcBranchResolved = lbNow;
+      lrcBranchCacheClear();
+      state.tracks.forEach((tr) => { delete tr._lrc; });
+      if (state.tracks[state.idx]) ensureLyrics(true);
+    }
   }
 
   /* ------------------------------ 设置 ------------------------------ */
@@ -1438,7 +1848,12 @@
     $$('#prefSeg button').forEach((b) => b.classList.toggle('on', b.dataset.pref === state.pref));
     $('#proxyInput').value = state.proxy;
     $('#preloadChk').checked = state.preloadDurations;
+    if ($('#lrcBranchInput')) $('#lrcBranchInput').value = state.lrcBranch || '';
     $('#shuffleChk').checked = state.shuffle;
+    $('#deskShowChk').checked = !!state.desk.show;
+    $('#floatAutoChk').checked = !!state.float.auto;
+    applyFloatStyle();
+    nativePaint();
     try {
       if (typeof dlg.showModal === 'function') dlg.showModal();
       else dlg.setAttribute('open', '');
@@ -1477,9 +1892,7 @@
   });
 
   $('#shuffleChk').addEventListener('change', (e) => {
-    state.shuffle = e.target.checked;
-    LS.set('mp.shuffle', state.shuffle);
-    syncToggles();
+    applyShuffle(e.target.checked);
   });
 
   /* ------------------------------ 键盘 ------------------------------ */
@@ -1489,9 +1902,17 @@
     if (e.key === '/' && !typing) { e.preventDefault(); $('#search').focus(); return; }
     if (typing || dlg.open) return;
 
+    // 歌词条锁定后鼠标穿透，连按两次 Esc 解锁
+    if (e.key === 'Escape' && state.float.locked) {
+      const now = Date.now();
+      if (now - dkEscAt < 1200) { setDeskLock(false); toast('歌词条已解锁'); }
+      dkEscAt = now;
+      return;
+    }
+
     switch (e.key) {
       case ' ':
-        e.preventDefault(); togglePlay(); break;
+        e.preventDefault(); userTogglePlay(); break;
       case 'ArrowLeft':
         if (audio.duration) audio.currentTime = Math.max(0, audio.currentTime - 5); break;
       case 'ArrowRight':
@@ -1506,8 +1927,1040 @@
       case 's': case 'S': $('#shuffleBtn').click(); break;
       case 'r': case 'R': $('#repeatBtn').click(); break;
       case 'm': case 'M': $('#muteBtn').click(); break;
+      case 'l': case 'L': setLyricsOpen(!state.lyrOpen); break;
+      case 'f': case 'F': openFloat(); break;
+      case 'w': case 'W': setDeskShow(!state.desk.show); break;
+      case 'Escape':
+        if (state.lyrOpen) { setLyricsOpen(false); }
+        break;
       default: break;
     }
+  });
+
+  /* ------------------------------ 歌词 ------------------------------ */
+  const lyrPane = $('#lyrPane');
+  const lyrBody = $('#lyrBody');
+  const lrcDlg = $('#lrcDlg');
+  const LRC_TAG_RE = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
+
+  function normKey(s) {
+    return String(s || '').toLowerCase()
+      .replace(/\s+/g, '')
+      .replace(/[_\-—–·・.,，。!！?？'"“”‘’()（）\[\]【】《》<>]/g, '');
+  }
+
+  function stripMediaExt(s) {
+    let v = String(s || '').replace(AUDIO_RE, '').trim();
+    let prev;
+    do { prev = v; v = v.replace(/\.(lrc|txt|lyric|lrctxt)$/i, ''); } while (v !== prev);
+    return v;
+  }
+
+  function lrcBaseName(seg) {
+    let s = String(seg || '');
+    let prev;
+    do { prev = s; s = s.replace(/\.(lrc|txt|lyric|lrctxt)$/i, ''); } while (s !== prev);
+    return s;
+  }
+
+  // 歌词文件名候选：音乐文件全名（歌手 - 歌名）优先，其次纯歌名
+  function lrcNameKeys(t) {
+    const keys = [];
+    const add = (s) => {
+      const v = normKey(stripMediaExt(s));
+      if (v && keys.indexOf(v) < 0) keys.push(v);
+    };
+    add(t.file || '');
+    if (t.artist && t.title) add(t.artist + ' - ' + t.title);
+    add(t.title || '');
+    return keys;
+  }
+
+  // 在 .lrc 索引里优先精确匹配，找不到再按包含关系取最接近的一个
+  function matchLrcIndex(idx, keys) {
+    if (!idx || !idx.length || !keys || !keys.length) return null;
+    for (let ki = 0; ki < keys.length; ki++) {
+      const k = keys[ki];
+      for (let i = 0; i < idx.length; i++) {
+        if (idx[i].norm === k) return idx[i];
+      }
+    }
+    let best = null;
+    for (let ki = 0; ki < keys.length; ki++) {
+      const k = keys[ki];
+      for (let i = 0; i < idx.length; i++) {
+        const n = idx[i].norm;
+        if (!n || (n.indexOf(k) < 0 && k.indexOf(n) < 0)) continue;
+        const diff = Math.abs(n.length - k.length);
+        if (!best || diff < best.diff || (diff === best.diff && ki < best.ki)) {
+          best = { hit: idx[i], diff, ki };
+        }
+      }
+    }
+    return best ? best.hit : null;
+  }
+
+  function lrcManualKey(t) {
+    return 'mp.lrc.' + state.repo + '.' + ((t && t.title) || '');
+  }
+
+  // 标准 LRC 解析；没有时间轴就当作纯文本歌词
+  function parseLrc(text) {
+    const lines = [];
+    if (!text) return lines;
+    String(text).replace(/\r/g, '').split('\n').forEach((raw) => {
+      const s = raw.trim();
+      if (!s) return;
+      if (/^\[(ar|ti|al|by|offset|re|ve|au|length|total):/i.test(s)) return;
+      const times = [];
+      let m;
+      LRC_TAG_RE.lastIndex = 0;
+      while ((m = LRC_TAG_RE.exec(s))) {
+        const mm = +m[1], ss = +m[2];
+        let frac = 0;
+        if (m[3]) frac = m[3].length === 1 ? +m[3] / 10 : m[3].length === 2 ? +m[3] / 100 : +m[3] / 1000;
+        if (mm < 120 && ss < 60) times.push(mm * 60 + ss + frac);
+      }
+      const body = s.replace(LRC_TAG_RE, '').trim();
+      if (!body) return;
+      if (times.length) times.forEach((t) => lines.push({ t, text: body }));
+      else lines.push({ t: null, text: body });
+    });
+    const timed = lines.filter((l) => l.t != null).sort((a, b) => a.t - b.t);
+    const plain = lines.filter((l) => l.t == null);
+    return timed.length ? timed.concat(plain) : plain;
+  }
+
+  function lyricsFromJson(json, t) {
+    if (!json) return null;
+    const keys = lrcNameKeys(t);
+    if (!keys.length) return null;
+    const pairs = [];
+    if (Array.isArray(json)) {
+      json.forEach((o) => {
+        if (o && typeof o === 'object') pairs.push([o.title || o.name || '', o.lrc || o.lyrics || o.text || '']);
+      });
+    } else if (typeof json === 'object') {
+      Object.keys(json).forEach((k) => pairs.push([k, json[k]]));
+    }
+    const idx = [];
+    pairs.forEach((p) => {
+      if (typeof p[1] !== 'string' || !p[1]) return;
+      const n = normKey(stripMediaExt(p[0]));
+      if (n) idx.push({ norm: n, v: p[1] });
+    });
+    const hit = matchLrcIndex(idx, keys);
+    return hit ? hit.v : null;
+  }
+
+  // 歌词分支：显式设置优先；否则自动识别名为 lyrics 的分支
+  function dedicatedLyricsBranch() {
+    const explicit = String(state.lrcBranch || '').trim();
+    if (explicit) return explicit;
+    const list = state.branchList || [];
+    for (let i = 0; i < list.length; i++) {
+      if (String(list[i]).toLowerCase() === 'lyrics') return list[i];
+    }
+    return '';
+  }
+
+  const lrcBranchCache = { json: new Map(), index: new Map(), readme: new Map() };
+  function lrcBranchCacheClear() {
+    lrcBranchCache.json.clear();
+    lrcBranchCache.index.clear();
+    lrcBranchCache.readme.clear();
+  }
+
+  async function loadLyricsJson(branch, gen) {
+    const key = gen + '|' + branch;
+    if (lrcBranchCache.json.has(key)) return lrcBranchCache.json.get(key);
+    const task = (async () => {
+      const paths = ['lyrics.json', 'LYRICS.json', 'Lyrics.json'];
+      for (let i = 0; i < paths.length; i++) {
+        const p = paths[i];
+        const u = gh.raw(state.repo, branch, p);
+        try {
+          const r = await anyText([u, gh.cdn(state.repo, branch, p), gh.proxy(u)], 8000);
+          if (gen !== state.loadGen) return null;
+          const obj = JSON.parse(r.text);
+          if (obj && typeof obj === 'object') return obj;
+        } catch (e) { /* 试试下一个文件名 */ }
+      }
+      return null;
+    })();
+    lrcBranchCache.json.set(key, task);
+    return task;
+  }
+
+  async function loadLrcIndex(branch, gen) {
+    const key = gen + '|' + branch;
+    if (lrcBranchCache.index.has(key)) return lrcBranchCache.index.get(key);
+    const task = (async () => {
+      const tree = await fetchTree(branch);
+      if (gen !== state.loadGen) return null;
+      if (!tree || !Array.isArray(tree.tree)) return null;
+      const idx = [];
+      tree.tree.forEach((n) => {
+        if (n.type !== 'blob') return;
+        const seg = n.path.split('/').pop();
+        // 支持 .lrc 以及 GitHub 更友好的 .lrc.txt / .txt / .lyric / .lrctxt
+        if (!/\.(lrc|txt|lyric|lrctxt)$/i.test(seg)) return;
+        const norm = normKey(lrcBaseName(seg));
+        if (norm) idx.push({ path: n.path, norm });
+      });
+      return idx;
+    })();
+    lrcBranchCache.index.set(key, task);
+    return task;
+  }
+
+  async function fetchLrcFile(t, gen, branch) {
+    const idx = await loadLrcIndex(branch, gen);
+    if (gen !== state.loadGen) return null;
+    const keys = lrcNameKeys(t);
+    const hit = matchLrcIndex(idx, keys);
+    // 树索引可用时只按命中路径取文件，不再盲试几十个路径（否则一次切歌要发大量 404 请求，非常慢）
+    if (idx) {
+      if (!hit) return null;
+      const p = hit.path.split('/').map(encodeURIComponent).join('/');
+      const u = gh.raw(state.repo, branch, p);
+      try {
+        const r = await anyText([u, gh.cdn(state.repo, branch, p), gh.proxy(u)], 7000);
+        if (gen !== state.loadGen) return null;
+        if (r && r.text && r.text.trim()) return r.text;
+      } catch (e) { /* 落空后交给 README 等后续来源 */ }
+      return null;
+    }
+    const paths = [];
+    if (hit) paths.push(hit.path);
+    const names = [];
+    const addName = (s) => {
+      const v = stripMediaExt(s).replace(/[\\/:*?"<>|#%]/g, '_');
+      if (v && names.indexOf(v) < 0) names.push(v);
+    };
+    addName(t.file || '');
+    if (t.artist && t.title) addName(t.artist + ' - ' + t.title);
+    addName(t.title || '');
+    const exts = ['.lrc', '.lrc.txt', '.txt', '.lyric', '.lrctxt'];
+    names.forEach((n) => {
+      exts.forEach((x) => { paths.push('lyrics/' + n + x, n + x); });
+    });
+    for (let i = 0; i < paths.length; i++) {
+      const p = paths[i].split('/').map(encodeURIComponent).join('/');
+      const u = gh.raw(state.repo, branch, p);
+      try {
+        const r = await anyText([u, gh.cdn(state.repo, branch, p), gh.proxy(u)], 7000);
+        if (gen !== state.loadGen) return null;
+        if (r && r.text && r.text.trim()) return r.text;
+      } catch (e) { /* 试试下一个路径 */ }
+    }
+    return null;
+  }
+
+  // 解析歌词分支 README：每个 [歌手 - 歌名.txt](链接) 或标题行开启一段，其后的行是内联 LRC
+  const LYR_LINK_RE = /^\s*(?:[-*+]\s+)?\[([^\]]{1,200})\]\(\s*(https?:\/\/[^)\s]+)\s*\)\s*$/;
+  const LYR_HEAD_RE = /^\s*#{1,6}\s+(.+?)\s*$/;
+  function parseReadmeLyrics(text) {
+    const entries = [];
+    let cur = null;
+    const finish = () => {
+      if (!cur) return;
+      cur.text = cur.lines.join('\n').trim();
+      if (cur.name || cur.url) entries.push(cur);
+      cur = null;
+    };
+    String(text || '').replace(/\r/g, '').split('\n').forEach((raw) => {
+      const s = raw.trim();
+      const mm = s.match(LYR_LINK_RE);
+      if (mm) {
+        const label = mm[1].trim();
+        const looksLyric = /\.(lrc|txt|lyric|lrctxt)$/i.test(label) || / - /.test(label);
+        if (looksLyric) {
+          finish();
+          cur = { name: label, url: mm[2], lines: [] };
+          return;
+        }
+      }
+      const hm = s.match(LYR_HEAD_RE);
+      if (hm) {
+        const h = hm[1].replace(/[*_`]/g, '').trim();
+        if (h && !/^(readme|lyrics?|歌词|目录|songs?)$/i.test(h)) {
+          finish();
+          cur = { name: h, url: '', lines: [] };
+          return;
+        }
+      }
+      if (cur) cur.lines.push(raw);
+    });
+    finish();
+    return entries;
+  }
+
+  async function loadReadmeLyrics(branch, gen) {
+    const key = gen + '|' + branch;
+    if (lrcBranchCache.readme.has(key)) return lrcBranchCache.readme.get(key);
+    const task = (async () => {
+      const paths = ['README.md', 'readme.md', 'Readme.md'];
+      for (let i = 0; i < paths.length; i++) {
+        const p = paths[i];
+        const u = gh.raw(state.repo, branch, p);
+        try {
+          const buf = await anyBytes([u, gh.cdn(state.repo, branch, p), gh.proxy(u)], 8000);
+          if (gen !== state.loadGen) return [];
+          const text = decodeTextSmart(buf);
+          if (text && text.trim()) return parseReadmeLyrics(text);
+        } catch (e) { /* 试试下一个大小写 */ }
+      }
+      return [];
+    })();
+    lrcBranchCache.readme.set(key, task);
+    return task;
+  }
+
+  // 从歌词分支 README 匹配当前歌曲：优先抓链接指向的原始 txt（保留 GBK 原编码），内联 LRC 兜底
+  async function lyricsFromReadme(t, gen, branch) {
+    const entries = await loadReadmeLyrics(branch, gen);
+    if (gen !== state.loadGen || !entries || !entries.length) return null;
+    const idx = [];
+    entries.forEach((e) => {
+      const n = normKey(stripMediaExt(e.name));
+      if (n) idx.push({ norm: n, e });
+    });
+    const hit = matchLrcIndex(idx, lrcNameKeys(t));
+    if (!hit) return null;
+    const e = hit.e;
+    const inline = e.text || '';
+    const inlineUsable = inline && !/\uFFFD/.test(inline);
+    if (e.url && /^https?:\/\//i.test(e.url)) {
+      try {
+        const buf = await anyBytes([e.url, gh.proxy(e.url)], 9000);
+        if (gen !== state.loadGen) return null;
+        const txt = decodeTextSmart(buf);
+        if (txt && txt.trim() && !/^\s*</.test(txt) && !/\uFFFD{2,}/.test(txt)) return txt;
+      } catch (err) { /* 链接打不开，退回内联 */ }
+    }
+    return inlineUsable ? inline : null;
+  }
+
+  async function resolveLyrics(t, gen) {
+    // 1) 本机导入/粘贴的优先
+    const manual = LS.get(lrcManualKey(t), '');
+    if (manual && String(manual).trim()) return { lines: parseLrc(manual), src: '本地导入' };
+    // 2) 歌词分支（显式指定或自动识别的 lyrics 分支）优先，找不到再回退到歌曲所在分支
+    const lb = dedicatedLyricsBranch();
+    const branches = [];
+    if (lb && lb !== state.branch) branches.push(lb);
+    branches.push(state.branch);
+    for (let bi = 0; bi < branches.length; bi++) {
+      const b = branches[bi];
+      const tag = b === state.branch ? '' : '歌词分支 ';
+      // 2a) 分支根目录 lyrics.json
+      const json = await loadLyricsJson(b, gen);
+      if (gen !== state.loadGen) return null;
+      const fromJson = lyricsFromJson(json, t);
+      if (fromJson) return { lines: parseLrc(fromJson), src: tag + 'lyrics.json' };
+      // 2b) 分支里的 .lrc 文件
+      const fileText = await fetchLrcFile(t, gen, b);
+      if (gen !== state.loadGen) return null;
+      if (fileText) return { lines: parseLrc(fileText), src: tag + '.lrc 文件' };
+      // 2c) 歌词分支的 README（链接附件 txt，或直接内联 LRC 文本）
+      if (lb && b === lb) {
+        const readmeText = await lyricsFromReadme(t, gen, b);
+        if (gen !== state.loadGen) return null;
+        if (readmeText) return { lines: parseLrc(readmeText), src: tag + 'README 歌词' };
+      }
+    }
+    return { lines: [], src: '' };
+  }
+
+  function resetLyrics() {
+    state.lyr = { track: null, lines: [], cur: -2, status: 'idle', src: '', pending: false };
+    renderLyricsPanel();
+    syncFloatLyrics();
+    deskRefresh();
+  }
+
+  function applyLyrics(t, res) {
+    if (!t || state.tracks[state.idx] !== t) return;
+    state.lyr.track = t;
+    state.lyr.lines = (res && res.lines) || [];
+    state.lyr.src = (res && res.src) || '';
+    state.lyr.status = state.lyr.lines.length ? 'ready' : 'none';
+    state.lyr.pending = false;
+    state.lyr.cur = -2;
+    renderLyricsPanel();
+    syncFloatLyrics();
+    deskRefresh();
+  }
+
+  async function ensureLyrics(force) {
+    const gen = state.loadGen;
+    const t = state.tracks[state.idx];
+    if (!t) { resetLyrics(); return; }
+    if (t._lrc && !force) { applyLyrics(t, t._lrc); return; }
+    if (!force && state.lyr.track === t && state.lyr.pending) return;
+    state.lyr.track = t;
+    state.lyr.pending = true;
+    state.lyr.status = 'loading';
+    state.lyr.src = '';
+    state.lyr.cur = -2;
+    if (force) state.lyr.lines = [];
+    renderLyricsPanel();
+    let res = null;
+    try { res = await resolveLyrics(t, gen); } catch (e) { res = { lines: [], src: '' }; }
+    if (state.lyr.track === t) state.lyr.pending = false;
+    if (gen !== state.loadGen || state.tracks[state.idx] !== t) return;
+    t._lrc = res || { lines: [], src: '' };
+    applyLyrics(t, t._lrc);
+  }
+
+  function renderLyricsPanel() {
+    const t = state.tracks[state.idx];
+    $('#lyrTitle').textContent = t ? (t.title || '未知曲目') : '歌词';
+    $('#lyrArtist').textContent = t ? (t.artist || '') : '';
+    if (!t) {
+      lyrBody.innerHTML = '<div class="lyr-hint">播放一首歌后，这里会显示歌词。</div>';
+      return;
+    }
+    if (state.lyr.status === 'loading') {
+      lyrBody.innerHTML = '<div class="lyr-hint">正在查找歌词…</div>';
+      return;
+    }
+    const lines = state.lyr.lines;
+    if (!lines.length) {
+      lyrBody.innerHTML = '<div class="lyr-hint">这首歌还没有歌词。<br>' +
+        '把 <code>lyrics.json</code> 放进分支根目录，或在 <code>lyrics/</code> 目录放与音乐文件同名（或只写歌名）的 <code>.lrc</code>（<code>.lrc.txt</code> / <code>.txt</code> 扩展名也支持）；' +
+        '也可以新建名为 <code>lyrics</code> 的分支专门放歌词（会自动识别）；' +
+        '或在歌词分支的 <code>README.md</code> 里写 <code>[歌手 - 歌名.txt](附件链接)</code> 并链接 txt / 内联歌词；' +
+        '临时用可点下方「导入 .lrc」或「粘贴歌词」（只保存在本机）。</div>';
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    lines.forEach((l, i) => {
+      const d = document.createElement('div');
+      d.className = 'lyr-line' + (l.t != null ? ' timed' : '');
+      d.dataset.i = String(i);
+      d.textContent = l.text || '';
+      frag.appendChild(d);
+    });
+    lyrBody.innerHTML = '';
+    lyrBody.appendChild(frag);
+    tickLyrics(true);
+  }
+
+  // 当前应高亮的行（没有时间轴时返回 -1）
+  function currentLineIndex() {
+    const lines = state.lyr.lines;
+    if (!lines.length) return -1;
+    const cur = audio.currentTime || 0;
+    let idx = -1;
+    for (let i = 0; i < lines.length; i++) {
+      const t = lines[i].t;
+      if (t == null) continue;
+      if (t <= cur + 0.15) idx = i;
+      else break;
+    }
+    return idx;
+  }
+
+  function tickLyrics(force) {
+    const lines = state.lyr.lines;
+    if (!lines.length) return;
+    const idx = currentLineIndex();
+    if (!force && idx === state.lyr.cur) return;
+    state.lyr.cur = idx;
+    const nodes = lyrBody.children;
+    for (let i = 0; i < nodes.length; i++) {
+      nodes[i].classList.toggle('cur', i === idx);
+      nodes[i].classList.toggle('past', idx >= 0 && i < idx);
+    }
+    if (idx >= 0 && state.lyrOpen && nodes[idx]) {
+      const el = nodes[idx];
+      const top = el.offsetTop - lyrBody.clientHeight / 2 + el.offsetHeight / 2;
+      try { lyrBody.scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); } catch (e) { lyrBody.scrollTop = Math.max(0, top); }
+    }
+    syncFloatLyrics();
+    deskRefresh();
+  }
+
+  function setLyricsOpen(open) {
+    state.lyrOpen = !!open;
+    LS.set('mp.lyrOpen', state.lyrOpen);
+    lyrPane.classList.toggle('open', state.lyrOpen);
+    lyrPane.setAttribute('aria-hidden', String(!state.lyrOpen));
+    $('#lyrBtn').classList.toggle('on', state.lyrOpen);
+    if (state.lyrOpen) {
+      ensureLyrics();
+      tickLyrics(true);
+      const n = lyrBody.children[state.lyr.cur];
+      if (n && n.scrollIntoView) { try { n.scrollIntoView({ block: 'center' }); } catch (e) {} }
+    }
+  }
+
+  lyrBody.addEventListener('click', (e) => {
+    const el = e.target.closest('.lyr-line.timed');
+    if (!el) return;
+    const l = state.lyr.lines[Number(el.dataset.i)];
+    if (!l || l.t == null || !isFinite(audio.duration)) return;
+    audio.currentTime = Math.max(0, Math.min(audio.duration - 0.05, l.t));
+    if (audio.paused) audio.play().catch(() => {});
+    tickLyrics(true);
+  });
+
+  function openLrcDlg() {
+    const t = state.tracks[state.idx];
+    if (!t) { toast('先播放一首歌，再粘贴它的歌词', true); return; }
+    $('#lrcDlgTitle').textContent = '粘贴歌词 · ' + (t.title || '');
+    $('#lrcText').value = LS.get(lrcManualKey(t), '') || '';
+    try {
+      if (typeof lrcDlg.showModal === 'function') lrcDlg.showModal();
+      else lrcDlg.setAttribute('open', '');
+    } catch (e) { lrcDlg.setAttribute('open', ''); }
+  }
+
+  function closeLrcDlg() {
+    try { if (typeof lrcDlg.close === 'function') lrcDlg.close(); } catch (e) {}
+    lrcDlg.removeAttribute('open');
+  }
+
+  function saveLrcDlg() {
+    const t = state.tracks[state.idx];
+    if (!t) return;
+    const text = $('#lrcText').value.trim();
+    if (!text) { toast('歌词是空的', true); return; }
+    LS.set(lrcManualKey(t), text);
+    t._lrc = null;
+    closeLrcDlg();
+    toast('歌词已保存在本机浏览器');
+    ensureLyrics(true);
+  }
+
+  $('#lyrBtn').addEventListener('click', () => setLyricsOpen(!state.lyrOpen));
+  $('#lyrClose').addEventListener('click', () => setLyricsOpen(false));
+  $('#lyrPaste').addEventListener('click', openLrcDlg);
+  $('#lyrReload').addEventListener('click', () => {
+    const t = state.tracks[state.idx];
+    if (!t) return;
+    t._lrc = null;
+    ensureLyrics(true);
+    toast('正在重新获取歌词…');
+  });
+  $('#lrcDlgClose').addEventListener('click', closeLrcDlg);
+  $('#lrcDlgCancel').addEventListener('click', closeLrcDlg);
+  $('#lrcDlgSave').addEventListener('click', saveLrcDlg);
+  lrcDlg.addEventListener('click', (e) => { if (e.target === lrcDlg) closeLrcDlg(); });
+
+  $('#lyrFile').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    const t = state.tracks[state.idx];
+    if (!t) { toast('先播放一首歌，再导入歌词', true); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result || '').trim();
+      if (!text) { toast('文件内容是空的', true); return; }
+      LS.set(lrcManualKey(t), text);
+      t._lrc = null;
+      toast('歌词已导入（只保存在本机）');
+      ensureLyrics(true);
+    };
+    reader.onerror = () => toast('读取文件失败', true);
+    reader.readAsText(f, 'utf-8');
+  });
+
+  /* ------------------------------ 桌面悬浮歌词 ------------------------------ */
+  const floatCard = $('#floatCard');
+  const fcEl = {
+    title: $('#fcTitle'),
+    prev: $('#fcPrev'),
+    cur: $('#fcCur'),
+    next: $('#fcNext'),
+    play: $('#fcPlayBtn'),
+    color: $('#fcColor')
+  };
+  let floatWin = null;
+
+  function clampFs(v) { return Math.max(14, Math.min(64, Math.round(Number(v) || 28))); }
+
+  function applyFloatStyle() {
+    state.float.fs = clampFs(state.float.fs);
+    state.float.color = /^#[0-9a-f]{6}$/i.test(state.float.color) ? state.float.color : '#eaf6ff';
+    floatCard.style.setProperty('--fc-fs', state.float.fs + 'px');
+    floatCard.style.setProperty('--fc-color', state.float.color);
+    fcEl.color.value = state.float.color;
+    // 内嵌歌词条：字号 / 颜色 / 锁定
+    const bar = $('#deskBar');
+    if (bar) {
+      bar.style.setProperty('--dk-fs', state.float.fs + 'px');
+      bar.style.setProperty('--dk-color', state.float.color);
+      bar.classList.toggle('locked', !!state.float.locked);
+    }
+    const dkLock = $('#dkLock');
+    if (dkLock) {
+      dkLock.textContent = state.float.locked ? '🔒' : '🔓';
+      dkLock.classList.toggle('on', !!state.float.locked);
+      dkLock.title = state.float.locked ? '已锁定：鼠标穿透（连按两次 Esc 解锁）' : '锁定（鼠标穿透）';
+    }
+    const dkColor = $('#dkColor');
+    if (dkColor) dkColor.value = state.float.color;
+    const dkFs = $('#deskFs');
+    if (dkFs) dkFs.value = String(state.float.fs);
+    const dkFsVal = $('#deskFsVal');
+    if (dkFsVal) dkFsVal.textContent = state.float.fs + 'px';
+    const chk2 = $('#deskLockChk2');
+    if (chk2) chk2.checked = !!state.float.locked;
+    LS.set('mp.float.fs', state.float.fs);
+    LS.set('mp.float.color', state.float.color);
+    LS.set('mp.float.locked', !!state.float.locked);
+  }
+
+  function floatLines() {
+    const lines = state.lyr.lines;
+    const t = state.tracks[state.idx];
+    if (!t) return { title: '未在播放', prev: '', cur: '桌面歌词', next: '' };
+    const title = (t.title || '') + (t.artist ? ' · ' + t.artist : '');
+    if (!lines.length) return { title, prev: '', cur: '暂无歌词', next: '' };
+    let idx = currentLineIndex();
+    if (idx < 0) idx = lines.findIndex((l) => l.t != null);
+    if (idx < 0) idx = 0;
+    const at = (i) => (i >= 0 && i < lines.length ? (lines[i].text || '') : '');
+    return { title, prev: idx > 0 ? at(idx - 1) : '', cur: at(idx) || '♪', next: at(idx + 1) };
+  }
+
+  function syncFloatLyrics() {
+    if (!floatWin) return;
+    const f = floatLines();
+    fcEl.title.textContent = f.title;
+    fcEl.prev.textContent = f.prev;
+    fcEl.cur.textContent = f.cur;
+    fcEl.next.textContent = f.next;
+  }
+
+  function syncFloatPlayIcon() {
+    if (!floatWin || !fcEl.play) return;
+    fcEl.play.textContent = audioState.playing ? '❚❚' : '▶';
+    fcEl.play.title = audioState.playing ? '暂停' : '播放';
+  }
+
+  function updateFloatBtn() {
+    const on = !!floatWin;
+    const b = $('#floatOpen');
+    if (b) { b.textContent = on ? '关闭浏览器小窗' : '打开浏览器悬浮小窗'; b.classList.toggle('primary', on); }
+  }
+
+  function floatKeydown(e) {
+    if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+    else if (e.key === 'ArrowLeft') step(-1);
+    else if (e.key === 'ArrowRight') step(1);
+    else if (e.key === 'Escape') closeFloat();
+  }
+
+  function mountFloatWindow(w) {
+    const doc = w.document;
+    try { doc.title = '桌面歌词'; } catch (e) {}
+    const st = doc.createElement('style');
+    st.textContent = $('#floatCss').textContent;
+    (doc.head || doc.documentElement).appendChild(st);
+    try { doc.body.style.margin = '0'; doc.body.style.background = '#05080e'; } catch (e) {}
+    floatWin = w;
+    floatCard.hidden = false;
+    doc.body.appendChild(floatCard);
+    doc.addEventListener('keydown', floatKeydown);
+    w.addEventListener('pagehide', onFloatClosed);
+    syncFloatLyrics();
+    syncFloatPlayIcon();
+    updateFloatBtn();
+  }
+
+  async function openFloat() {
+    if (floatWin) { closeFloat(); return; }
+    if ('documentPictureInPicture' in window) {
+      try {
+        const w = await window.documentPictureInPicture.requestWindow({ width: 560, height: 220 });
+        mountFloatWindow(w);
+        try {
+          const extra = w.document.createElement('style');
+          extra.textContent = '.fc-title{display:none}.fc-bar{opacity:1}.fc-side{opacity:.5}.fc-cur{font-size:calc(var(--fc-fs) * 1.05)}';
+          (w.document.head || w.document.documentElement).appendChild(extra);
+        } catch (e) {}
+        toast('桌面歌词已打开：窗口始终置顶，可拖到任意位置，窗口内可直接播放 / 暂停 / 切歌');
+        return;
+      } catch (e) { /* 退回普通弹出窗口 */ }
+    }
+    let w = null;
+    try {
+      w = window.open('', 'mp_float_lyrics', 'width=480,height=240,menubar=no,toolbar=no,location=no,status=no,resizable=yes');
+    } catch (e) { w = null; }
+    if (!w) { toast('浏览器拦截了弹出窗口：请允许本站弹出窗口后再试', true); return; }
+    mountFloatWindow(w);
+    toast('桌面歌词已打开（普通小窗）');
+  }
+
+  function onFloatClosed() {
+    if (floatWin) { try { floatWin.removeEventListener('pagehide', onFloatClosed); } catch (e) {} }
+    floatWin = null;
+    floatCard.hidden = true;
+    try { document.body.appendChild(floatCard); } catch (e) {}
+    updateFloatBtn();
+  }
+
+  function autoOpenFloat() {
+    if (!state.float.auto || floatWin) return;
+    if (!('documentPictureInPicture' in window)) return;
+    openFloat();
+  }
+
+  function userTogglePlay() { autoOpenFloat(); togglePlay(); }
+
+  function closeFloat() {
+    const w = floatWin;
+    floatWin = null;
+    if (w) {
+      try { w.removeEventListener('pagehide', onFloatClosed); } catch (e) {}
+      try { w.close(); } catch (e) {}
+    }
+    floatCard.hidden = true;
+    try { document.body.appendChild(floatCard); } catch (e) {}
+    updateFloatBtn();
+  }
+
+  $('#lyrFloat').addEventListener('click', openFloat);
+  $('#fcPrevBtn').addEventListener('click', () => step(-1));
+  $('#fcPlayBtn').addEventListener('click', () => togglePlay());
+  $('#fcNextBtn').addEventListener('click', () => step(1));
+  { const dp = $('#dkPlay'); if (dp) dp.addEventListener('click', userTogglePlay); }
+  $('#fcClose').addEventListener('click', closeFloat);
+  $('#fcMinus').addEventListener('click', () => { state.float.fs = clampFs(state.float.fs - 2); applyFloatStyle(); });
+  $('#fcPlus').addEventListener('click', () => { state.float.fs = clampFs(state.float.fs + 2); applyFloatStyle(); });
+  $('#fcColor').addEventListener('input', (e) => { state.float.color = e.target.value; applyFloatStyle(); });
+
+  /* ------------------------------ 内嵌桌面歌词条 ------------------------------ */
+  const dkEl = {
+    bar: $('#deskBar'),
+    cur: $('#dkCur'),
+    next: $('#dkNext'),
+    play: $('#dkPlay'),
+    lock: $('#dkLock'),
+    color: $('#dkColor')
+  };
+  let dkDrag = null;
+  let dkEscAt = 0;
+
+  function deskPersist() {
+    LS.set('mp.desk.show', !!state.desk.show);
+    LS.set('mp.desk.x', state.desk.x);
+    LS.set('mp.desk.y', state.desk.y);
+  }
+
+  function deskApplyPosition() {
+    const bar = dkEl.bar;
+    if (!bar) return;
+    if (state.desk.x == null || state.desk.y == null) {
+      bar.style.left = '50%';
+      bar.style.top = 'auto';
+      bar.style.bottom = '150px';
+      bar.style.transform = 'translateX(-50%)';
+      return;
+    }
+    const w = bar.offsetWidth || 0;
+    const h = bar.offsetHeight || 0;
+    const x = Math.max(0, Math.min(window.innerWidth - w, state.desk.x));
+    const y = Math.max(0, Math.min(window.innerHeight - h, state.desk.y));
+    state.desk.x = x;
+    state.desk.y = y;
+    bar.style.left = x + 'px';
+    bar.style.top = y + 'px';
+    bar.style.bottom = 'auto';
+    bar.style.transform = 'none';
+  }
+
+  function deskRefresh() {
+    if (!state.desk.show || !dkEl.bar) return;
+    const t = state.tracks[state.idx] || null;
+    if (!t) {
+      dkEl.cur.textContent = '桌面歌词 · 未在播放';
+      dkEl.next.textContent = '';
+    } else {
+      const f = floatLines();
+      dkEl.cur.textContent = f.cur || '♪';
+      dkEl.next.textContent = f.next || '';
+    }
+    dkEl.play.textContent = audioState.playing ? '❚❚' : '▶';
+    dkEl.play.title = audioState.playing ? '暂停 (空格)' : '播放 (空格)';
+  }
+
+  function setDeskShow(v) {
+    state.desk.show = !!v;
+    if (!dkEl.bar) return;
+    dkEl.bar.hidden = !state.desk.show;
+    const chk = $('#deskShowChk');
+    if (chk) chk.checked = state.desk.show;
+    if (state.desk.show) { deskApplyPosition(); deskRefresh(); }
+    deskPersist();
+  }
+
+  function setDeskLock(v) {
+    state.float.locked = !!v;
+    applyFloatStyle();
+  }
+
+  function deskResetPosition() {
+    state.desk.x = null;
+    state.desk.y = null;
+    deskApplyPosition();
+    deskPersist();
+  }
+
+  // 拖动歌词条（锁定后 pointer-events:none，自然拖不动）
+  dkEl.bar.addEventListener('pointerdown', (e) => {
+    if (state.float.locked || e.button !== 0) return;
+    if (e.target.closest('button,input,label')) return;
+    const r = dkEl.bar.getBoundingClientRect();
+    dkDrag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+    dkEl.bar.classList.add('dragging');
+    try { dkEl.bar.setPointerCapture(e.pointerId); } catch (err) {}
+    e.preventDefault();
+  });
+  dkEl.bar.addEventListener('pointermove', (e) => {
+    if (!dkDrag) return;
+    const w = dkEl.bar.offsetWidth;
+    const h = dkEl.bar.offsetHeight;
+    state.desk.x = Math.max(0, Math.min(window.innerWidth - w, e.clientX - dkDrag.dx));
+    state.desk.y = Math.max(0, Math.min(window.innerHeight - h, e.clientY - dkDrag.dy));
+    dkEl.bar.style.left = state.desk.x + 'px';
+    dkEl.bar.style.top = state.desk.y + 'px';
+    dkEl.bar.style.bottom = 'auto';
+    dkEl.bar.style.transform = 'none';
+  });
+  dkEl.bar.addEventListener('pointerup', () => {
+    if (!dkDrag) return;
+    dkDrag = null;
+    dkEl.bar.classList.remove('dragging');
+    deskPersist();
+    deskApplyPosition();
+  });
+  dkEl.bar.addEventListener('dblclick', (e) => {
+    if (e.target.closest('button,input,label')) return;
+    setDeskLock(!state.float.locked);
+  });
+
+  // 歌词条控制
+  $('#dkPrev').addEventListener('click', () => step(-1));
+  $('#dkPlay').addEventListener('click', () => togglePlay());
+  $('#dkNextBtn').addEventListener('click', () => step(1));
+  $('#dkMinus').addEventListener('click', () => { state.float.fs = clampFs(state.float.fs - 2); applyFloatStyle(); });
+  $('#dkPlus').addEventListener('click', () => { state.float.fs = clampFs(state.float.fs + 2); applyFloatStyle(); });
+  dkEl.color.addEventListener('input', (e) => { state.float.color = e.target.value; applyFloatStyle(); });
+  dkEl.lock.addEventListener('click', () => setDeskLock(!state.float.locked));
+  $('#dkClose').addEventListener('click', () => {
+    setDeskShow(false);
+    toast('歌词条已隐藏，按 W 或到设置里重新打开');
+  });
+
+  // 设置弹窗里的歌词条控制
+  $('#deskShowChk').addEventListener('change', (e) => setDeskShow(e.target.checked));
+  $('#deskResetPos').addEventListener('click', deskResetPosition);
+  $('#deskFs').addEventListener('input', (e) => { state.float.fs = +e.target.value; applyFloatStyle(); });
+  $('#deskColor').addEventListener('input', (e) => { state.float.color = e.target.value; applyFloatStyle(); });
+  $('#deskLockChk2').addEventListener('change', (e) => setDeskLock(e.target.checked));
+  $('#floatAutoChk').addEventListener('change', (e) => { state.float.auto = e.target.checked; LS.set('mp.float.auto', !!state.float.auto); });
+  if ($('#lrcBranchInput')) $('#lrcBranchInput').addEventListener('change', (e) => {
+    const val = String(e.target.value || '').trim();
+    state.lrcBranch = val;
+    LS.set('mp.lrcBranch', val);
+    state._lrcBranchResolved = dedicatedLyricsBranch();
+    lrcBranchCacheClear();
+    state.tracks.forEach((tr) => { delete tr._lrc; });
+    if (state.tracks[state.idx]) ensureLyrics(true);
+    renderChips();
+    toast(val ? ('歌词分支已设为「' + val + '」') : '歌词分支：自动识别名为 lyrics 的分支');
+  });
+  window.addEventListener('resize', () => deskApplyPosition());
+
+  /* ------------------------------ 透明桌面歌词（原生程序） ------------------------------ */
+  const NATIVE_BASE = 'http://127.0.0.1:8765/';
+  const nativeState = { enabled: false, connected: false, timer: 0, lastKey: '' };
+
+  function nativeEls() {
+    return { badge: $('#nativeBadge'), hint: $('#nativeHint'), chk: $('#nativeAutoChk') };
+  }
+
+  function nativePaint() {
+    const els = nativeEls();
+    if (!els.badge) return;
+    els.badge.textContent = nativeState.connected ? '已连接' : (nativeState.enabled ? '等待程序…' : '未启用');
+    els.badge.classList.toggle('on', !!nativeState.connected);
+  }
+
+  // 推送的歌词行与桌面歌词条完全同源，保证「准」
+  function nativePayload() {
+    const t = state.tracks[state.idx] || null;
+    const f = floatLines();
+    const cur = (f.cur || '♪').slice(0, 120);
+    const next = (f.next || '').slice(0, 120);
+    return JSON.stringify({
+      t: t ? String(t.title).slice(0, 120) : '',
+      cur,
+      next,
+      p: audioState.playing ? 1 : 0,
+      fs: state.float.fs,
+      color: state.float.color,
+      show: 1
+    });
+  }
+
+  function nativePush(force) {
+    if (!nativeState.enabled) return;
+    const body = nativePayload();
+    if (!force && body === nativeState.lastKey) return;
+    nativeState.lastKey = body;
+    fetch(NATIVE_BASE + 'state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      body,
+      keepalive: true
+    }).then((r) => {
+      nativeState.connected = !!r.ok;
+      nativePaint();
+    }).catch(() => {
+      nativeState.connected = false;
+      nativePaint();
+    });
+  }
+
+  // 服务端队列里的命令是字符串："next" / "prev" / "toggle" / "fs:30" / "color:#ffcc66"
+  function nativeHandleCmd(raw) {
+    if (!raw) return;
+    const cmd = typeof raw === 'string' ? raw : String(raw.cmd || '');
+    if (!cmd) return;
+    if (cmd.indexOf('fs:') === 0) {
+      const v = parseInt(cmd.slice(3), 10);
+      if (v >= 14 && v <= 64) { state.float.fs = clampFs(v); applyFloatStyle(); }
+      return;
+    }
+    if (cmd.indexOf('color:') === 0) {
+      state.float.color = cmd.slice(6);
+      applyFloatStyle();
+      return;
+    }
+    switch (cmd) {
+      case 'play': if (!audioState.playing) togglePlay(); break;
+      case 'pause': if (audioState.playing) togglePlay(); break;
+      case 'toggle': togglePlay(); break;
+      case 'next': step(1); break;
+      case 'prev': step(-1); break;
+      case 'fs+': state.float.fs = clampFs(state.float.fs + 2); applyFloatStyle(); break;
+      case 'fs-': state.float.fs = clampFs(state.float.fs - 2); applyFloatStyle(); break;
+      case 'close':
+      case 'quit': nativeSetEnabled(false); toast('已断开桌面歌词程序（程序仍在后台，可重新启用，或点它控制条里的 × 退出）'); break;
+    }
+  }
+
+  function nativePoll() {
+    if (!nativeState.enabled) return;
+    fetch(NATIVE_BASE + 'cmd', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((j) => {
+        nativeState.connected = true;
+        (j && j.cmds ? j.cmds : []).forEach(nativeHandleCmd);
+        nativePush(false);
+      })
+      .catch(() => { nativeState.connected = false; })
+      .finally(() => {
+        nativePaint();
+        if (nativeState.enabled) nativeState.timer = setTimeout(nativePoll, nativeState.connected ? 150 : 900);
+      });
+  }
+
+  function nativeStart() {
+    nativeState.enabled = true;
+    nativeState.lastKey = '';
+    LS.set('mp.native.on', true);
+    const els = nativeEls();
+    if (els.chk) els.chk.checked = true;
+    nativePaint();
+    nativePush(true);
+    if (nativeState.timer) clearTimeout(nativeState.timer);
+    nativeState.timer = setTimeout(nativePoll, 60);
+  }
+
+  function nativeStop() {
+    nativeState.enabled = false;
+    nativeState.connected = false;
+    LS.set('mp.native.on', false);
+    if (nativeState.timer) { clearTimeout(nativeState.timer); nativeState.timer = 0; }
+    const els = nativeEls();
+    if (els.chk) els.chk.checked = false;
+    nativePaint();
+  }
+
+  function nativeSetEnabled(on) { if (on) nativeStart(); else nativeStop(); }
+
+  function nativePingProbe(ms) {
+    return new Promise((resolve) => {
+      let done = false;
+      let ctl = null;
+      try { ctl = ('AbortController' in window) ? new AbortController() : null; } catch (e) { ctl = null; }
+      const finish = (v) => { if (!done) { done = true; clearTimeout(timer); resolve(v); } };
+      const timer = setTimeout(() => { if (ctl) { try { ctl.abort(); } catch (e) {} } finish(false); }, ms || 700);
+      fetch(NATIVE_BASE + 'ping', ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' })
+        .then((r) => r.json())
+        .then((j) => finish(!!(j && j.ok)))
+        .catch(() => finish(false));
+    });
+  }
+
+  let nativeLaunching = false;
+
+  function finishNativeLaunch() {
+    if (!nativeState.enabled) nativeStart();
+    else { nativeState.connected = true; nativePaint(); nativePush(true); }
+    toast('桌面歌词已连接：窗口始终置顶，可拖动，窗口内可直接播放 / 暂停 / 切歌');
+  }
+
+  // 「桌面歌词」按钮：先探测是否在运行；没运行就通过 desklyrics:// 协议拉起 桌面歌词.exe。
+  async function launchNativeLyrics(btn) {
+    if (nativeLaunching) return;
+    nativeLaunching = true;
+    const label = btn ? btn.textContent : '';
+    try {
+      if (await nativePingProbe(600)) { finishNativeLaunch(); return; }
+      if (btn) { btn.disabled = true; btn.textContent = '正在启动…'; }
+      try {
+        const a = document.createElement('a');
+        a.href = 'desklyrics://start';
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      } catch (e) {}
+      const deadline = Date.now() + 6000;
+      let ok = false;
+      while (Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 300));
+        if (await nativePingProbe(400)) { ok = true; break; }
+      }
+      if (ok) { finishNativeLaunch(); return; }
+      toast('没能启动「桌面歌词.exe」：请先双击一次 桌面歌词.exe（首次运行会自动登记网页启动协议），再回到页面点「桌面歌词」', true);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = label; }
+      nativeLaunching = false;
+    }
+  }
+
+  if ($('#deskPipBtn')) $('#deskPipBtn').addEventListener('click', (e) => launchNativeLyrics(e.currentTarget));
+  if ($('#deskPipBtn2')) {
+    $('#deskPipBtn2').addEventListener('click', async (e) => {
+      await launchNativeLyrics(e.currentTarget);
+      if (nativeState.connected) closeSettings();
+    });
+  }
+
+  if ($('#nativeAutoChk')) $('#nativeAutoChk').addEventListener('change', (e) => nativeSetEnabled(e.target.checked));
+  if ($('#nativeCheckBtn')) $('#nativeCheckBtn').addEventListener('click', () => {
+    if (!nativeState.enabled) nativeStart();
+    nativePush(true);
   });
 
   /* ------------------------------ 系统媒体控制 ------------------------------ */
@@ -1541,6 +2994,12 @@
     audio.volume = state.volume;
     syncVolumeUI();
     syncToggles();
+    setLyricsOpen(state.lyrOpen);
+    applyFloatStyle();
+    setDeskShow(state.desk.show);
+    deskApplyPosition();
+    deskRefresh();
+    if (LS.get('mp.native.on', false)) nativeStart();
 
     probeDirect();
     await loadBranch(state.branch);
@@ -1552,4 +3011,3 @@
 </script>
 </body>
 </html>
-
