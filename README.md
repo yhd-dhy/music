@@ -102,3 +102,10 @@
 [DAISHI DANCE _ Cécile Corbel - Take Me Hand.mp3](https://github.com/user-attachments/files/35749409/DAISHI.DANCE._.Cecile.Corbel.-.Take.Me.Hand.mp3)
 [Charlie Puth _ Selena Gomez - We Don't Talk Anymore (Mr_ Collipark Remix).mp3](https://github.com/user-attachments/files/35749403/Charlie.Puth._.Selena.Gomez.-.We.Don.t.Talk.Anymore.Mr_.Collipark.Remix.mp3)
 [Cash Cash _ Christina Perri - Hero.mp3](https://github.com/user-attachments/files/35749395/Cash.Cash._.Christina.Perri.-.Hero.mp3)
+[周杰伦 - 说了再见.mp3](https://github.com/user-attachments/files/36448427/-.mp3)
+[周杰伦 - 手写的从前.mp3](https://github.com/user-attachments/files/36448421/-.mp3)
+[周杰伦 - 夜曲.mp3](https://github.com/user-attachments/files/36448419/-.mp3)
+[周杰伦 _ Lara梁心颐 - 珊瑚海.mp3](https://github.com/user-attachments/files/36448417/_.Lara.-.mp3)
+[周杰伦 - 开不了口.mp3](https://github.com/user-attachments/files/36448412/-.mp3)
+[周杰伦 - 园游会.mp3](https://github.com/user-attachments/files/36448411/-.mp3)
+
