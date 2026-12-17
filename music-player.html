@@ -706,6 +706,7 @@
     </button>
   </div>
   <div class="dlg-body">
+    <div class="hint" id="buildStamp">页面版本：2026-12-17 · 歌词会优先从 <code>lyrics</code> 分支的 README / 附件读取；分支列表接口不通时也会直接尝试 <code>lyrics</code> 分支。</div>
     <div class="group">
       <div class="lbl">音频获取方式</div>
       <div class="seg" id="prefSeg">
@@ -779,7 +780,7 @@
       <div class="lbl">歌词怎么配</div>
       <input class="inp" id="lrcBranchInput" placeholder="歌词分支（留空 = 自动识别名为 lyrics 的分支）" spellcheck="false">
       <div class="hint">
-        0. 推荐：新建一个名为 <code>lyrics</code> 的分支专门放歌词，<code>.lrc</code> 文件名与音乐文件名相同（<code>歌手 - 歌名.lrc</code>，也兼容只写 <code>歌名.lrc</code>；放分支里任意目录都行，推荐 <code>lyrics/歌手 - 歌名.lrc</code>）。本页会自动识别 <code>lyrics</code> 分支并优先在那里匹配歌词，匹配不到再回退到歌曲所在分支；也可以在上面输入框填其它歌词分支名。如果 GitHub 不接受 <code>.lrc</code> 扩展名，把文件改名为 <code>歌手 - 歌名.lrc.txt</code> 或 <code>歌手 - 歌名.txt</code> 即可，同样能识别；也可以把所有歌词写进一个 <code>lyrics.json</code>。<strong>还可以在歌词分支的 <code>README.md</code> 里写 <code>[歌手 - 歌名.txt](附件链接)</code> 并贴歌词/附件，本页会读取链接里的 txt（支持 GBK 编码）或内联 LRC 文本。</strong><br>
+        0. 推荐：新建一个名为 <code>lyrics</code> 的分支专门放歌词，<code>.lrc</code> 文件名与音乐文件名相同（<code>歌手 - 歌名.lrc</code>，也兼容只写 <code>歌名.lrc</code>；放分支里任意目录都行，推荐 <code>lyrics/歌手 - 歌名.lrc</code>）。本页会自动识别 <code>lyrics</code> 分支并优先在那里匹配歌词，匹配不到再回退到歌曲所在分支；也可以在上面输入框填其它歌词分支名。如果 GitHub 不接受 <code>.lrc</code> 扩展名，把文件改名为 <code>歌手 - 歌名.lrc.txt</code> 或 <code>歌手 - 歌名.txt</code> 即可，同样能识别；也可以把所有歌词写进一个 <code>lyrics.json</code>。<strong>还可以在歌词分支的 <code>README.md</code> 里写 <code>[歌手 - 歌名.txt](附件链接)</code> 并贴歌词/附件，本页会读取链接里的 txt（支持 GBK 编码）或内联 LRC 文本。</strong>若那台电脑上歌词请求全是 404：把「歌词分支」手填为 <code>lyrics</code> 再刷新页面，并确认用的是最新版页面（设置顶部有页面版本）。<br>
         1. 在分支根目录放 <code>lyrics.json</code>：<code>{"歌名": "[00:01.00]歌词…"}</code>；<br>
         2. 或建 <code>lyrics/</code> 目录，放与音乐文件同名的 <code>.lrc</code>（例如 <code>lyrics/歌手 - 歌名.lrc</code>）；<br>
         3. 临时用：在歌词面板里点「导入 .lrc」或「粘贴歌词」，只保存在本机浏览器。
@@ -1024,6 +1025,15 @@
       const r = await anyText([apiUrl, gh.proxy(apiUrl)], 9000);
       return JSON.parse(r.text);
     } catch (e) {
+      // GitHub API 拿不到时用 jsDelivr 的文件清单兜底（同样只需一个 GET）
+      try {
+        const flatUrl = 'https://data.jsdelivr.com/v1/package/gh/' + repo + '@' + encodeURIComponent(branch) + '/flat';
+        const r = await anyText([flatUrl, gh.proxy(flatUrl)], 9000);
+        const obj = JSON.parse(r.text);
+        if (obj && Array.isArray(obj.files)) {
+          return { tree: obj.files.map((f) => ({ type: 'blob', path: String(f.name || '').replace(/^\/+/, '') })) };
+        }
+      } catch (e2) {}
       return null;
     }
   }
@@ -2061,7 +2071,20 @@
     for (let i = 0; i < list.length; i++) {
       if (String(list[i]).toLowerCase() === 'lyrics') return list[i];
     }
+    // 分支列表（GitHub API）没拿到时仍然尝试标准的 lyrics 分支；列表拿到了但没有就不猜
+    if (!list.length) return 'lyrics';
     return '';
+  }
+
+  // 该歌词分支是否已确认存在（手动指定，或在分支列表里）；false 表示只是猜测
+  function lyricsBranchConfirmed(b) {
+    if (!b) return false;
+    if (String(state.lrcBranch || '').trim()) return true;
+    const list = state.branchList || [];
+    for (let i = 0; i < list.length; i++) {
+      if (String(list[i]).toLowerCase() === String(b).toLowerCase()) return true;
+    }
+    return false;
   }
 
   const lrcBranchCache = { json: new Map(), index: new Map(), readme: new Map() };
@@ -2141,7 +2164,8 @@
     addName(t.file || '');
     if (t.artist && t.title) addName(t.artist + ' - ' + t.title);
     addName(t.title || '');
-    const exts = ['.lrc', '.lrc.txt', '.txt', '.lyric', '.lrctxt'];
+    // 树接口拿不到时只能按名字盲试：只试最常见的 .lrc / .txt，避免几十个 404 把切歌拖慢
+    const exts = ['.lrc', '.txt'];
     names.forEach((n) => {
       exts.forEach((x) => { paths.push('lyrics/' + n + x, n + x); });
     });
@@ -2248,27 +2272,31 @@
     if (manual && String(manual).trim()) return { lines: parseLrc(manual), src: '本地导入' };
     // 2) 歌词分支（显式指定或自动识别的 lyrics 分支）优先，找不到再回退到歌曲所在分支
     const lb = dedicatedLyricsBranch();
+    const lbConfirmed = lyricsBranchConfirmed(lb);
     const branches = [];
     if (lb && lb !== state.branch) branches.push(lb);
     branches.push(state.branch);
     for (let bi = 0; bi < branches.length; bi++) {
       const b = branches[bi];
       const tag = b === state.branch ? '' : '歌词分支 ';
-      // 2a) 分支根目录 lyrics.json
-      const json = await loadLyricsJson(b, gen);
-      if (gen !== state.loadGen) return null;
-      const fromJson = lyricsFromJson(json, t);
-      if (fromJson) return { lines: parseLrc(fromJson), src: tag + 'lyrics.json' };
-      // 2b) 分支里的 .lrc 文件
-      const fileText = await fetchLrcFile(t, gen, b);
-      if (gen !== state.loadGen) return null;
-      if (fileText) return { lines: parseLrc(fileText), src: tag + '.lrc 文件' };
-      // 2c) 歌词分支的 README（链接附件 txt，或直接内联 LRC 文本）
-      if (lb && b === lb) {
+      const isLyricsBranch = !!(lb && b === lb);
+      // 2a) 歌词分支 README：一次请求拿到整张歌词链接表（链接 txt 附件或内联 LRC），最快最常用
+      if (isLyricsBranch) {
         const readmeText = await lyricsFromReadme(t, gen, b);
         if (gen !== state.loadGen) return null;
         if (readmeText) return { lines: parseLrc(readmeText), src: tag + 'README 歌词' };
       }
+      // 猜测出来的 lyrics 分支（分支列表没拿到）只查 README，不再发一堆探测请求
+      if (isLyricsBranch && !lbConfirmed) continue;
+      // 2b) 分支根目录 lyrics.json
+      const json = await loadLyricsJson(b, gen);
+      if (gen !== state.loadGen) return null;
+      const fromJson = lyricsFromJson(json, t);
+      if (fromJson) return { lines: parseLrc(fromJson), src: tag + 'lyrics.json' };
+      // 2c) 分支里的 .lrc / .txt 文件
+      const fileText = await fetchLrcFile(t, gen, b);
+      if (gen !== state.loadGen) return null;
+      if (fileText) return { lines: parseLrc(fileText), src: tag + '.lrc 文件' };
     }
     return { lines: [], src: '' };
   }
@@ -2942,7 +2970,11 @@
         if (await nativePingProbe(400)) { ok = true; break; }
       }
       if (ok) { finishNativeLaunch(); return; }
-      toast('没能启动「桌面歌词.exe」：请先双击一次 桌面歌词.exe（首次运行会自动登记网页启动协议），再回到页面点「桌面歌词」', true);
+      toast('没能启动「桌面歌词.exe」：请先在这台电脑上双击一次 桌面歌词.exe（首次运行会自动登记网页启动协议），再回到页面点「桌面歌词」；已改用页面内歌词显示', true);
+      // 没有 exe 时不让用户两手空空：自动打开页面内歌词条和歌词面板
+      setDeskShow(true);
+      setLyricsOpen(true);
+      ensureLyrics();
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = label; }
       nativeLaunching = false;
