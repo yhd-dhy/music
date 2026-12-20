@@ -706,7 +706,7 @@
     </button>
   </div>
   <div class="dlg-body">
-    <div class="hint" id="buildStamp">页面版本：2026-12-17 · 歌词会优先从 <code>lyrics</code> 分支的 README / 附件读取；分支列表接口不通时也会直接尝试 <code>lyrics</code> 分支。</div>
+    <div class="hint" id="buildStamp">页面版本：2026-12-20 · 歌词优先从 <code>lyrics</code> 分支读取：同名 txt / lrc 文件 → README 附件 → lyrics.json；分支列表接口不通时也会直接尝试 <code>lyrics</code> 分支。</div>
     <div class="group">
       <div class="lbl">音频获取方式</div>
       <div class="seg" id="prefSeg">
@@ -780,7 +780,7 @@
       <div class="lbl">歌词怎么配</div>
       <input class="inp" id="lrcBranchInput" placeholder="歌词分支（留空 = 自动识别名为 lyrics 的分支）" spellcheck="false">
       <div class="hint">
-        0. 推荐：新建一个名为 <code>lyrics</code> 的分支专门放歌词，<code>.lrc</code> 文件名与音乐文件名相同（<code>歌手 - 歌名.lrc</code>，也兼容只写 <code>歌名.lrc</code>；放分支里任意目录都行，推荐 <code>lyrics/歌手 - 歌名.lrc</code>）。本页会自动识别 <code>lyrics</code> 分支并优先在那里匹配歌词，匹配不到再回退到歌曲所在分支；也可以在上面输入框填其它歌词分支名。如果 GitHub 不接受 <code>.lrc</code> 扩展名，把文件改名为 <code>歌手 - 歌名.lrc.txt</code> 或 <code>歌手 - 歌名.txt</code> 即可，同样能识别；也可以把所有歌词写进一个 <code>lyrics.json</code>。<strong>还可以在歌词分支的 <code>README.md</code> 里写 <code>[歌手 - 歌名.txt](附件链接)</code> 并贴歌词/附件，本页会读取链接里的 txt（支持 GBK 编码）或内联 LRC 文本。</strong>若那台电脑上歌词请求全是 404：把「歌词分支」手填为 <code>lyrics</code> 再刷新页面，并确认用的是最新版页面（设置顶部有页面版本）。<br>
+        0. 推荐：新建一个名为 <code>lyrics</code> 的分支专门放歌词，<code>.lrc</code> 文件名与音乐文件名相同（<code>歌手 - 歌名.lrc</code>，也兼容只写 <code>歌名.lrc</code>；放分支里任意目录都行，推荐 <code>lyrics/歌手 - 歌名.lrc</code>）。本页会自动识别 <code>lyrics</code> 分支并优先在那里匹配歌词，匹配不到再回退到歌曲所在分支；也可以在上面输入框填其它歌词分支名。如果 GitHub 不接受 <code>.lrc</code> 扩展名，把文件改名为 <code>歌手 - 歌名.lrc.txt</code> 或 <code>歌手 - 歌名.txt</code> 即可，同样能识别；也可以把所有歌词写进一个 <code>lyrics.json</code>。<strong>还可以在歌词分支的 <code>README.md</code> 里写 <code>[歌手 - 歌名.txt](附件链接)</code> 并贴歌词/附件，本页会读取链接里的 txt（支持 GBK 编码）或内联 LRC 文本。</strong>如果附件链接在别的网络打不开：把歌词文件直接传进歌词分支的 <code>lyrics/</code> 目录（<code>歌手 - 歌名.txt</code> 或 <code>.lrc</code>），本页会自动扫描并读取，不再依赖附件外链。歌词请求 404 排查：打开歌词面板看空歌词提示里的「诊断」那一行（说明卡在哪一步）；确认用最新页面（设置顶部有页面版本）；仍不行把「歌词分支」手填为 <code>lyrics</code> 再刷新页面。<br>
         1. 在分支根目录放 <code>lyrics.json</code>：<code>{"歌名": "[00:01.00]歌词…"}</code>；<br>
         2. 或建 <code>lyrics/</code> 目录，放与音乐文件同名的 <code>.lrc</code>（例如 <code>lyrics/歌手 - 歌名.lrc</code>）；<br>
         3. 临时用：在歌词面板里点「导入 .lrc」或「粘贴歌词」，只保存在本机浏览器。
@@ -956,6 +956,50 @@
     } finally {
       clearTimeout(timer);
       ctrls.forEach((c) => { try { c.abort(); } catch (e) {} });
+    }
+  }
+
+  // 备用 GitHub 镜像：不同网络能通的不一样，默认通道失败后再加这些前缀重试
+  const GH_MIRRORS = [
+    'https://gh-proxy.com/',
+    'https://ghfast.top/',
+    'https://ghproxy.net/',
+    'https://mirror.ghproxy.com/',
+    'https://github.moeyy.xyz/',
+    'https://gh.llkk.cc/'
+  ];
+  function ghMirrors() {
+    const out = [];
+    [state.proxy].concat(GH_MIRRORS).forEach((p) => {
+      const v = String(p || '').trim();
+      if (!v || !/^https?:\/\//i.test(v)) return;
+      const n = v.endsWith('/') ? v : v + '/';
+      if (out.indexOf(n) < 0) out.push(n);
+    });
+    return out;
+  }
+  function mirrorExtra(url) {
+    const out = [];
+    if (!url || !/^https?:\/\//i.test(url)) return out;
+    out.push(url);
+    ghMirrors().forEach((p) => { const m = p + url; if (out.indexOf(m) < 0) out.push(m); });
+    return out;
+  }
+  // 先用默认通道（直连/CDN/当前代理）并发取；全失败再换备用镜像重试，正常网络不产生多余请求
+  async function anyBytesBest(urls, ms) {
+    try { return await anyBytes(urls, ms); }
+    catch (e) {
+      const ex = mirrorExtra(urls[0]).filter((u) => urls.indexOf(u) < 0);
+      if (ex.length) return await anyBytes(ex, ms);
+      throw e;
+    }
+  }
+  async function anyTextBest(urls, ms) {
+    try { return await anyText(urls, ms); }
+    catch (e) {
+      const ex = mirrorExtra(urls[0]).filter((u) => urls.indexOf(u) < 0);
+      if (ex.length) return await anyText(ex, ms);
+      throw e;
     }
   }
 
@@ -2064,22 +2108,28 @@
   }
 
   // 歌词分支：显式设置优先；否则自动识别名为 lyrics 的分支
-  function dedicatedLyricsBranch() {
-    const explicit = String(state.lrcBranch || '').trim();
-    if (explicit) return explicit;
+  function dedicatedLyricsBranches() {
+    const out = [];
+    const add = (b) => { const v = String(b || '').trim(); if (v && out.indexOf(v) < 0) out.push(v); };
+    add(state.lrcBranch);
     const list = state.branchList || [];
+    let found = '';
     for (let i = 0; i < list.length; i++) {
-      if (String(list[i]).toLowerCase() === 'lyrics') return list[i];
+      if (String(list[i]).toLowerCase() === 'lyrics') { found = list[i]; break; }
     }
+    if (found) add(found);
     // 分支列表（GitHub API）没拿到时仍然尝试标准的 lyrics 分支；列表拿到了但没有就不猜
-    if (!list.length) return 'lyrics';
-    return '';
+    else if (!list.length) add('lyrics');
+    return out;
+  }
+  function dedicatedLyricsBranch() {
+    return dedicatedLyricsBranches()[0] || '';
   }
 
   // 该歌词分支是否已确认存在（手动指定，或在分支列表里）；false 表示只是猜测
   function lyricsBranchConfirmed(b) {
     if (!b) return false;
-    if (String(state.lrcBranch || '').trim()) return true;
+    if (String(state.lrcBranch || '').trim() && String(state.lrcBranch).trim().toLowerCase() === String(b).trim().toLowerCase()) return true;
     const list = state.branchList || [];
     for (let i = 0; i < list.length; i++) {
       if (String(list[i]).toLowerCase() === String(b).toLowerCase()) return true;
@@ -2103,7 +2153,7 @@
         const p = paths[i];
         const u = gh.raw(state.repo, branch, p);
         try {
-          const r = await anyText([u, gh.cdn(state.repo, branch, p), gh.proxy(u)], 8000);
+          const r = await anyTextBest([u, gh.cdn(state.repo, branch, p), gh.proxy(u)], 8000);
           if (gen !== state.loadGen) return null;
           const obj = JSON.parse(r.text);
           if (obj && typeof obj === 'object') return obj;
@@ -2144,14 +2194,15 @@
     const hit = matchLrcIndex(idx, keys);
     // 树索引可用时只按命中路径取文件，不再盲试几十个路径（否则一次切歌要发大量 404 请求，非常慢）
     if (idx) {
-      if (!hit) return null;
+      if (!hit) { lyrDiag(branch + '：没有同名的 .lrc / .txt 歌词文件'); return null; }
       const p = hit.path.split('/').map(encodeURIComponent).join('/');
       const u = gh.raw(state.repo, branch, p);
       try {
-        const r = await anyText([u, gh.cdn(state.repo, branch, p), gh.proxy(u)], 7000);
+        const buf = await anyBytesBest([u, gh.cdn(state.repo, branch, p), gh.proxy(u)], 7000);
         if (gen !== state.loadGen) return null;
-        if (r && r.text && r.text.trim()) return r.text;
-      } catch (e) { /* 落空后交给 README 等后续来源 */ }
+        const txt = decodeTextSmart(buf);
+        if (txt && txt.trim()) { lyrDiag('命中歌词文件 ' + branch + '/' + hit.path); return txt; }
+      } catch (e) { lyrDiag('歌词文件读取失败 ' + branch + '/' + hit.path); }
       return null;
     }
     const paths = [];
@@ -2165,19 +2216,22 @@
     if (t.artist && t.title) addName(t.artist + ' - ' + t.title);
     addName(t.title || '');
     // 树接口拿不到时只能按名字盲试：只试最常见的 .lrc / .txt，避免几十个 404 把切歌拖慢
-    const exts = ['.lrc', '.txt'];
     names.forEach((n) => {
-      exts.forEach((x) => { paths.push('lyrics/' + n + x, n + x); });
+      // lyrics/ 目录 + 同名 txt 放在最可能的位置，尽量少发无效请求
+      ['lyrics/' + n + '.lrc', 'lyrics/' + n + '.txt', n + '.lrc', n + '.txt']
+        .forEach((p) => { if (p && paths.indexOf(p) < 0) paths.push(p); });
     });
     for (let i = 0; i < paths.length; i++) {
       const p = paths[i].split('/').map(encodeURIComponent).join('/');
       const u = gh.raw(state.repo, branch, p);
       try {
-        const r = await anyText([u, gh.cdn(state.repo, branch, p), gh.proxy(u)], 7000);
+        const buf = await anyBytes([u, gh.cdn(state.repo, branch, p), gh.proxy(u)], 5000);
         if (gen !== state.loadGen) return null;
-        if (r && r.text && r.text.trim()) return r.text;
+        const txt = decodeTextSmart(buf);
+        if (txt && txt.trim()) { lyrDiag('命中歌词文件 ' + branch + '/' + p); return txt; }
       } catch (e) { /* 试试下一个路径 */ }
     }
+    lyrDiag(branch + '：树索引不可用，按文件名盲试没有找到歌词');
     return null;
   }
 
@@ -2229,13 +2283,18 @@
         const p = paths[i];
         const u = gh.raw(state.repo, branch, p);
         try {
-          const buf = await anyBytes([u, gh.cdn(state.repo, branch, p), gh.proxy(u)], 8000);
-          if (gen !== state.loadGen) return [];
+          const buf = await anyBytesBest([u, gh.cdn(state.repo, branch, p), gh.proxy(u)], 8000);
+          if (gen !== state.loadGen) return { ok: false, entries: [] };
           const text = decodeTextSmart(buf);
-          if (text && text.trim()) return parseReadmeLyrics(text);
+          if (text && text.trim()) {
+            const entries = parseReadmeLyrics(text);
+            lyrDiag('歌词分支 ' + branch + ' README：' + entries.length + ' 条歌词条目');
+            return { ok: true, entries };
+          }
         } catch (e) { /* 试试下一个大小写 */ }
       }
-      return [];
+      lyrDiag('歌词分支 ' + branch + ' 的 README 读取失败');
+      return { ok: false, entries: [] };
     })();
     lrcBranchCache.readme.set(key, task);
     return task;
@@ -2243,25 +2302,32 @@
 
   // 从歌词分支 README 匹配当前歌曲：优先抓链接指向的原始 txt（保留 GBK 原编码），内联 LRC 兜底
   async function lyricsFromReadme(t, gen, branch) {
-    const entries = await loadReadmeLyrics(branch, gen);
-    if (gen !== state.loadGen || !entries || !entries.length) return null;
+    const info = await loadReadmeLyrics(branch, gen);
+    if (gen !== state.loadGen) return null;
+    const entries = info && info.entries;
+    if (!info || !info.ok || !entries || !entries.length) {
+      if (info && info.ok) lyrDiag('README 里没有可用的歌词链接');
+      return null;
+    }
     const idx = [];
     entries.forEach((e) => {
       const n = normKey(stripMediaExt(e.name));
       if (n) idx.push({ norm: n, e });
     });
     const hit = matchLrcIndex(idx, lrcNameKeys(t));
-    if (!hit) return null;
+    if (!hit) { lyrDiag('README 里没有同名条目：' + (t.file || t.title || '')); return null; }
     const e = hit.e;
+    lyrDiag('README 命中：' + e.name);
     const inline = e.text || '';
     const inlineUsable = inline && !/\uFFFD/.test(inline);
     if (e.url && /^https?:\/\//i.test(e.url)) {
       try {
-        const buf = await anyBytes([e.url, gh.proxy(e.url)], 9000);
+        const buf = await anyBytesBest([e.url, gh.proxy(e.url)], 9000);
         if (gen !== state.loadGen) return null;
         const txt = decodeTextSmart(buf);
         if (txt && txt.trim() && !/^\s*</.test(txt) && !/\uFFFD{2,}/.test(txt)) return txt;
-      } catch (err) { /* 链接打不开，退回内联 */ }
+        lyrDiag('README 附件内容无效：' + e.name);
+      } catch (err) { lyrDiag('README 附件下载失败：' + e.name); }
     }
     return inlineUsable ? inline : null;
   }
@@ -2271,38 +2337,58 @@
     const manual = LS.get(lrcManualKey(t), '');
     if (manual && String(manual).trim()) return { lines: parseLrc(manual), src: '本地导入' };
     // 2) 歌词分支（显式指定或自动识别的 lyrics 分支）优先，找不到再回退到歌曲所在分支
-    const lb = dedicatedLyricsBranch();
-    const lbConfirmed = lyricsBranchConfirmed(lb);
+    const lbs = dedicatedLyricsBranches();
+    lyrDiag('歌词分支：' + (lbs.length ? lbs.join('、') : '未识别') + '；当前分支：' + state.branch);
+    const isLyricsSet = {};
+    lbs.forEach((b) => { isLyricsSet[b] = true; });
     const branches = [];
-    if (lb && lb !== state.branch) branches.push(lb);
+    lbs.forEach((b) => { if (b !== state.branch) branches.push(b); });
     branches.push(state.branch);
     for (let bi = 0; bi < branches.length; bi++) {
       const b = branches[bi];
       const tag = b === state.branch ? '' : '歌词分支 ';
-      const isLyricsBranch = !!(lb && b === lb);
+      const isLyricsBranch = !!isLyricsSet[b];
+      const lbConfirmed = lyricsBranchConfirmed(b);
+      let readmeOk = false;
       // 2a) 歌词分支 README：一次请求拿到整张歌词链接表（链接 txt 附件或内联 LRC），最快最常用
       if (isLyricsBranch) {
         const readmeText = await lyricsFromReadme(t, gen, b);
         if (gen !== state.loadGen) return null;
         if (readmeText) return { lines: parseLrc(readmeText), src: tag + 'README 歌词' };
+        const info = await loadReadmeLyrics(b, gen);
+        if (gen !== state.loadGen) return null;
+        readmeOk = !!(info && info.ok);
       }
-      // 猜测出来的 lyrics 分支（分支列表没拿到）只查 README，不再发一堆探测请求
+      // 猜测出来的 lyrics 分支（分支列表没拿到）：README 都读不到说明分支不存在，跳过避免大量无效请求
+      if (isLyricsBranch && !lbConfirmed && !readmeOk) continue;
+      // 2b) 分支里的 .lrc / .txt 文件（歌词分支里直接放同名 txt 最稳，不依赖附件外链）
+      const fileText = await fetchLrcFile(t, gen, b);
+      if (gen !== state.loadGen) return null;
+      if (fileText) return { lines: parseLrc(fileText), src: tag + '歌词文件' };
+      // 2c) 分支根目录 lyrics.json
       if (isLyricsBranch && !lbConfirmed) continue;
-      // 2b) 分支根目录 lyrics.json
       const json = await loadLyricsJson(b, gen);
       if (gen !== state.loadGen) return null;
       const fromJson = lyricsFromJson(json, t);
       if (fromJson) return { lines: parseLrc(fromJson), src: tag + 'lyrics.json' };
-      // 2c) 分支里的 .lrc / .txt 文件
-      const fileText = await fetchLrcFile(t, gen, b);
-      if (gen !== state.loadGen) return null;
-      if (fileText) return { lines: parseLrc(fileText), src: tag + '.lrc 文件' };
     }
     return { lines: [], src: '' };
   }
 
+  // 歌词查找诊断（显示在空歌词提示里，也打到控制台），方便远程排查是哪一步断了
+  function lyrDiag(msg) {
+    try {
+      if (!state.lyr.diag) state.lyr.diag = [];
+      const s = String(msg || '');
+      if (s && state.lyr.diag.indexOf(s) < 0) {
+        state.lyr.diag.push(s);
+        console.info('[歌词] ' + s);
+      }
+    } catch (e) {}
+  }
+
   function resetLyrics() {
-    state.lyr = { track: null, lines: [], cur: -2, status: 'idle', src: '', pending: false };
+    state.lyr = { track: null, lines: [], cur: -2, status: 'idle', src: '', pending: false, diag: [] };
     renderLyricsPanel();
     syncFloatLyrics();
     deskRefresh();
@@ -2313,6 +2399,7 @@
     state.lyr.track = t;
     state.lyr.lines = (res && res.lines) || [];
     state.lyr.src = (res && res.src) || '';
+    state.lyr.diag = (res && res.diag) ? res.diag.slice() : [];
     state.lyr.status = state.lyr.lines.length ? 'ready' : 'none';
     state.lyr.pending = false;
     state.lyr.cur = -2;
@@ -2331,13 +2418,17 @@
     state.lyr.pending = true;
     state.lyr.status = 'loading';
     state.lyr.src = '';
+    state.lyr.diag = [];
     state.lyr.cur = -2;
     if (force) state.lyr.lines = [];
     renderLyricsPanel();
     let res = null;
-    try { res = await resolveLyrics(t, gen); } catch (e) { res = { lines: [], src: '' }; }
+    try { res = await resolveLyrics(t, gen); }
+    catch (e) { res = { lines: [], src: '' }; lyrDiag('读取异常：' + (e && e.message || e)); }
     if (state.lyr.track === t) state.lyr.pending = false;
     if (gen !== state.loadGen || state.tracks[state.idx] !== t) return;
+    res = res || { lines: [], src: '' };
+    res.diag = (state.lyr.diag || []).slice();
     t._lrc = res || { lines: [], src: '' };
     applyLyrics(t, t._lrc);
   }
@@ -2361,6 +2452,12 @@
         '也可以新建名为 <code>lyrics</code> 的分支专门放歌词（会自动识别）；' +
         '或在歌词分支的 <code>README.md</code> 里写 <code>[歌手 - 歌名.txt](附件链接)</code> 并链接 txt / 内联歌词；' +
         '临时用可点下方「导入 .lrc」或「粘贴歌词」（只保存在本机）。</div>';
+      if (state.lyr.diag && state.lyr.diag.length) {
+        const dd = document.createElement('div');
+        dd.style.cssText = 'margin-top:10px;font-size:11px;line-height:1.7;opacity:.8;word-break:break-all';
+        dd.textContent = '诊断：' + state.lyr.diag.join('；');
+        lyrBody.appendChild(dd);
+      }
       return;
     }
     const frag = document.createDocumentFragment();
