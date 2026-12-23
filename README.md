@@ -1,3 +1,4 @@
+[G_E_M_邓紫棋 - 于是.txt](https://github.com/user-attachments/files/36742046/G_E_M_.-.txt)
 [AGA - 孤雏.txt](https://github.com/user-attachments/files/36440846/AGA.-.txt)
 [薛之谦 - 租购.txt](https://github.com/user-attachments/files/36431886/-.txt)
 [薛之谦 - 顽疾.txt](https://github.com/user-attachments/files/36433612/-.txt)
@@ -278,4 +279,8 @@
 [林俊杰 - 背对背拥抱.txt](https://github.com/user-attachments/files/36450152/-.txt)
 [林俊杰 - Always Online.txt](https://github.com/user-attachments/files/36450151/-.Always.Online.txt)
 [梁静茹 - 勇气.txt](https://github.com/user-attachments/files/36450150/-.txt)
+[G_E_M_邓紫棋 - 于是.txt](https://github.com/user-attachments/files/36742081/G_E_M_.-.txt)
+[Justin Bieber - Come Around Me.txt](https://github.com/user-attachments/files/36742047/Justin.Bieber.-.Come.Around.Me.txt)
+[马思唯 - 崂山道士 (Live).txt](https://github.com/user-attachments/files/36742053/-.Live.txt)
+
 
