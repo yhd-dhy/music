@@ -108,4 +108,7 @@
 [周杰伦 _ Lara梁心颐 - 珊瑚海.mp3](https://github.com/user-attachments/files/36448417/_.Lara.-.mp3)
 [周杰伦 - 开不了口.mp3](https://github.com/user-attachments/files/36448412/-.mp3)
 [周杰伦 - 园游会.mp3](https://github.com/user-attachments/files/36448411/-.mp3)
+[马思唯 - 崂山道士 (Live).mp3](https://github.com/user-attachments/files/36742032/-.Live.mp3)
+[Justin Bieber - Come Around Me.mp3](https://github.com/user-attachments/files/36742031/Justin.Bieber.-.Come.Around.Me.mp3)
+[G_E_M_邓紫棋 - 于是.mp3](https://github.com/user-attachments/files/36742027/G_E_M_.-.mp3)
 
