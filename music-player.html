@@ -706,7 +706,7 @@
     </button>
   </div>
   <div class="dlg-body">
-    <div class="hint" id="buildStamp">页面版本：2026-12-20 · 歌词优先从 <code>lyrics</code> 分支读取：同名 txt / lrc 文件 → README 附件 → lyrics.json；分支列表接口不通时也会直接尝试 <code>lyrics</code> 分支。</div>
+    <div class="hint" id="buildStamp">页面版本：2026-12-26 · 新增「音频内嵌歌词」：MP3 开头 ID3v2 标签里的 USLT / SYLT / TXXX 歌词会优先读取（只读标签，不下载整首音频）；没有内嵌时照旧从 <code>lyrics</code> 分支读取：同名 txt / lrc 文件 → README 附件 → lyrics.json。</div>
     <div class="group">
       <div class="lbl">音频获取方式</div>
       <div class="seg" id="prefSeg">
@@ -777,13 +777,20 @@
     </div>
 
     <div class="group">
+      <div class="lbl">音频内嵌歌词（MP3 标签）</div>
+      <label class="switch"><span>优先读取音频文件里内嵌的歌词（USLT / SYLT / TXXX）</span><input type="checkbox" id="embedLrcChk" checked></label>
+      <div class="hint">播放某首歌时只读取它开头 ID3v2 标签里的歌词帧（读到即停，不下载整首音频），读到就直接显示，不再请求歌词分支。没有内嵌时照旧回退到 <code>lyrics</code> 分支 / 同名 txt / README / lyrics.json。用同目录的 <code>embed_lyrics.py</code>（或「嵌入歌词.bat」）可以把 .lrc / .txt 写进 MP3。</div>
+    </div>
+
+    <div class="group">
       <div class="lbl">歌词怎么配</div>
       <input class="inp" id="lrcBranchInput" placeholder="歌词分支（留空 = 自动识别名为 lyrics 的分支）" spellcheck="false">
       <div class="hint">
         0. 推荐：新建一个名为 <code>lyrics</code> 的分支专门放歌词，<code>.lrc</code> 文件名与音乐文件名相同（<code>歌手 - 歌名.lrc</code>，也兼容只写 <code>歌名.lrc</code>；放分支里任意目录都行，推荐 <code>lyrics/歌手 - 歌名.lrc</code>）。本页会自动识别 <code>lyrics</code> 分支并优先在那里匹配歌词，匹配不到再回退到歌曲所在分支；也可以在上面输入框填其它歌词分支名。如果 GitHub 不接受 <code>.lrc</code> 扩展名，把文件改名为 <code>歌手 - 歌名.lrc.txt</code> 或 <code>歌手 - 歌名.txt</code> 即可，同样能识别；也可以把所有歌词写进一个 <code>lyrics.json</code>。<strong>还可以在歌词分支的 <code>README.md</code> 里写 <code>[歌手 - 歌名.txt](附件链接)</code> 并贴歌词/附件，本页会读取链接里的 txt（支持 GBK 编码）或内联 LRC 文本。</strong>如果附件链接在别的网络打不开：把歌词文件直接传进歌词分支的 <code>lyrics/</code> 目录（<code>歌手 - 歌名.txt</code> 或 <code>.lrc</code>），本页会自动扫描并读取，不再依赖附件外链。歌词请求 404 排查：打开歌词面板看空歌词提示里的「诊断」那一行（说明卡在哪一步）；确认用最新页面（设置顶部有页面版本）；仍不行把「歌词分支」手填为 <code>lyrics</code> 再刷新页面。<br>
         1. 在分支根目录放 <code>lyrics.json</code>：<code>{"歌名": "[00:01.00]歌词…"}</code>；<br>
         2. 或建 <code>lyrics/</code> 目录，放与音乐文件同名的 <code>.lrc</code>（例如 <code>lyrics/歌手 - 歌名.lrc</code>）；<br>
-        3. 临时用：在歌词面板里点「导入 .lrc」或「粘贴歌词」，只保存在本机浏览器。
+        3. 临时用：在歌词面板里点「导入 .lrc」或「粘贴歌词」，只保存在本机浏览器；<br>
+        4. 内嵌：用 <code>embed_lyrics.py</code> 把 .lrc / .txt 写进 MP3 的 ID3v2 标签（USLT + SYLT），本页会优先显示内嵌歌词，彻底不用再拉取歌词文件。
       </div>
     </div>
 
@@ -876,6 +883,7 @@
     lyrOpen: LS.get('mp.lyrOpen', false),
     lrcBranch: LS.get('mp.lrcBranch', ''),   // 指定歌词所在分支，留空自动识别 lyrics 分支
     _lrcBranchResolved: '',
+    embedLrc: LS.get('mp.embedLrc', true),    // 优先读取音频文件内嵌的 ID3v2 歌词
 
     /* 桌面歌词 / 悬浮小窗 */
     float: {
@@ -1903,6 +1911,7 @@
     $('#proxyInput').value = state.proxy;
     $('#preloadChk').checked = state.preloadDurations;
     if ($('#lrcBranchInput')) $('#lrcBranchInput').value = state.lrcBranch || '';
+    if ($('#embedLrcChk')) $('#embedLrcChk').checked = !!state.embedLrc;
     $('#shuffleChk').checked = state.shuffle;
     $('#deskShowChk').checked = !!state.desk.show;
     $('#floatAutoChk').checked = !!state.float.auto;
@@ -2332,11 +2341,319 @@
     return inlineUsable ? inline : null;
   }
 
+  /* ------------------------------ 音频内嵌歌词（ID3v2） ------------------------------ */
+  // 读取 MP3/M4A(MP4) 开头标签里的歌词，只读标签字节，读到 USLT 立即停止，不下载整首音频。
+  // 支持 ID3v2.2/2.3/2.4：USLT/ULT 非同步歌词、SYLT/SLT 同步歌词、TXXX/TXX 描述含 LYRICS/LRC 的歌词。
+  function id3Be32(b, o) {
+    return (b[o] * 0x1000000) + (b[o + 1] * 0x10000) + (b[o + 2] * 0x100) + b[o + 3];
+  }
+  function id3Be24(b, o) { return (b[o] * 0x10000) + (b[o + 1] * 0x100) + b[o + 2]; }
+  function id3SyncSafe(b, o) {
+    return ((b[o] & 0x7f) * 0x200000) + ((b[o + 1] & 0x7f) * 0x4000) + ((b[o + 2] & 0x7f) * 0x80) + (b[o + 3] & 0x7f);
+  }
+  function id3Pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function id3DeUnsync(b) {
+    const out = new Uint8Array(b.length);
+    let j = 0;
+    for (let i = 0; i < b.length; i++) {
+      out[j++] = b[i];
+      if (b[i] === 0xff && b[i + 1] === 0x00) i++;
+    }
+    return out.subarray(0, j);
+  }
+  function id3Decode(enc, b) {
+    let s = '';
+    try {
+      if (enc === 0) {
+        try { s = new TextDecoder('gbk').decode(b); }
+        catch (e0) { s = new TextDecoder('iso-8859-1').decode(b); }
+      } else if (enc === 1) {
+        if (b.length >= 2 && b[0] === 0xff && b[1] === 0xfe) s = new TextDecoder('utf-16le').decode(b.subarray(2));
+        else if (b.length >= 2 && b[0] === 0xfe && b[1] === 0xff) s = new TextDecoder('utf-16be').decode(b.subarray(2));
+        else s = new TextDecoder('utf-16le').decode(b);
+      } else if (enc === 2) {
+        s = new TextDecoder('utf-16be').decode(b);
+      } else if (enc === 3) {
+        s = new TextDecoder('utf-8').decode(b);
+      } else {
+        s = new TextDecoder('iso-8859-1').decode(b);
+      }
+    } catch (e) {
+      try { s = new TextDecoder('utf-8').decode(b); } catch (e2) { s = ''; }
+    }
+    return s.replace(/\u0000+$/, '');
+  }
+  // 找到以 0（UTF-16 为两个 0）结尾的字符串后正文的起点；找不到返回 -1
+  function id3Term(enc, b, start) {
+    const two = enc === 1 || enc === 2;
+    if (two) {
+      for (let i = start; i + 1 < b.length; i++) {
+        if (((i - start) & 1) === 0 && b[i] === 0 && b[i + 1] === 0) return i + 2;
+      }
+    } else {
+      for (let i = start; i < b.length; i++) if (b[i] === 0) return i + 1;
+    }
+    return -1;
+  }
+  function id3UsltText(d) {
+    if (d.length < 5) return '';
+    const enc = d[0];
+    const start = id3Term(enc, d, 4);
+    if (start < 0) return '';
+    return id3Decode(enc, d.subarray(start));
+  }
+  function id3TxxxParts(d) {
+    if (!d.length) return { desc: '', value: '' };
+    const enc = d[0];
+    const start = id3Term(enc, d, 1);
+    if (start < 0) return { desc: '', value: '' };
+    const tl = (enc === 1 || enc === 2) ? 2 : 1;
+    return { desc: id3Decode(enc, d.subarray(1, Math.max(1, start - tl))), value: id3Decode(enc, d.subarray(start)) };
+  }
+  function id3SyltText(d) {
+    if (d.length < 8) return '';
+    const enc = d[0];
+    const tsFmt = d[4];
+    let p = id3Term(enc, d, 6);
+    if (p < 0) return '';
+    const two = enc === 1 || enc === 2;
+    const out = [];
+    while (p + 4 <= d.length) {
+      let end = -1;
+      if (two) {
+        for (let i = p; i + 1 < d.length; i += 2) {
+          if (d[i] === 0 && d[i + 1] === 0) { end = i; break; }
+        }
+      } else {
+        for (let i = p; i < d.length; i++) if (d[i] === 0) { end = i; break; }
+      }
+      if (end < 0) break;
+      const txt = id3Decode(enc, d.subarray(p, end));
+      p = end + (two ? 2 : 1);
+      if (p + 4 > d.length) break;
+      let ms = id3Be32(d, p);
+      p += 4;
+      if (tsFmt === 1) ms *= 1000;
+      out.push('[' + id3Pad2(Math.floor(ms / 60000)) + ':' + id3Pad2(Math.floor(ms / 1000) % 60) + '.' + id3Pad2(Math.floor(ms / 10) % 100) + ']' + txt);
+    }
+    return out.join('\n');
+  }
+  // 扫描已有字节：找到歌词返回 found；未读完一个帧返回 needMore（继续读流）；标签读完无歌词返回空
+  function id3Scan(buf, tagTotal) {
+    const H = 10;
+    if (buf.length < H) return { needMore: true };
+    if (buf[0] !== 0x49 || buf[1] !== 0x44 || buf[2] !== 0x33) return { text: '', kind: '', ver: 0, found: false };
+    const ver = buf[3];
+    const flags = buf[5];
+    const size = id3SyncSafe(buf, 6);
+    const footer = (ver === 4 && (flags & 0x10)) ? 10 : 0;
+    const total = H + size + footer;
+    const complete = buf.length >= total;
+    if (ver < 2 || ver > 4) return { text: '', kind: '', ver, found: false };
+    let body = buf.subarray(H, Math.min(buf.length, H + size));
+    if (flags & 0x80) {
+      if (!complete) return { needMore: true };
+      body = id3DeUnsync(body);
+    }
+    let p = 0;
+    if (ver === 3 && (flags & 0x40)) {
+      if (body.length < 4) return complete ? { text: '', kind: '', ver, found: false } : { needMore: true };
+      p = 4 + id3Be32(body, 0);
+    } else if (ver === 4 && (flags & 0x40)) {
+      if (body.length < 4) return complete ? { text: '', kind: '', ver, found: false } : { needMore: true };
+      p = Math.max(4, id3SyncSafe(body, 0));
+    }
+    const H2 = ver === 2 ? 6 : 10;
+    let syltText = '';
+    let txxxText = '';
+    const pickText = () => {
+      if (syltText) return { text: syltText, kind: 'SYLT', ver, found: true };
+      if (txxxText) return { text: txxxText, kind: 'TXXX', ver, found: true };
+      return null;
+    };
+    while (true) {
+      if (p + H2 > body.length) {
+        const pk = pickText();
+        if (pk) return pk;
+        return complete ? { text: '', kind: '', ver, found: false } : { needMore: true };
+      }
+      if (body[p] === 0) break; // 填充区
+      let id;
+      let fsize;
+      let fflags = 0;
+      if (ver === 2) {
+        id = String.fromCharCode(body[p], body[p + 1], body[p + 2]);
+        fsize = id3Be24(body, p + 3);
+      } else {
+        id = String.fromCharCode(body[p], body[p + 1], body[p + 2], body[p + 3]);
+        fsize = ver === 4 ? id3SyncSafe(body, p + 4) : id3Be32(body, p + 4);
+        fflags = body[p + 9];
+      }
+      if (!/^[A-Za-z0-9]{3,4}$/.test(id)) break;
+      const d0 = p + H2;
+      const d1 = d0 + fsize;
+      if (d1 > body.length) {
+        const pk = pickText();
+        if (pk) return pk;
+        return complete ? { text: '', kind: '', ver, found: false } : { needMore: true };
+      }
+      let fd = body.subarray(d0, d1);
+      p = d1;
+      const cid = ver === 2 ? ({ ULT: 'USLT', SLT: 'SYLT', TXX: 'TXXX' }[id] || id) : id;
+      if (cid !== 'USLT' && cid !== 'SYLT' && cid !== 'TXXX') continue;
+      if (ver === 3 && (fflags & 0xe0)) continue;
+      if (ver === 4) {
+        if (fflags & 0x0c) continue;
+        if (fflags & 0x40) fd = fd.subarray(1);
+        if ((fflags & 0x02) && !(flags & 0x80)) fd = id3DeUnsync(fd);
+        if (fflags & 0x01) fd = fd.subarray(4);
+      }
+      if (cid === 'USLT') {
+        const s = id3UsltText(fd);
+        if (s && s.trim()) return { text: s, kind: 'USLT', ver, found: true };
+      } else if (cid === 'SYLT') {
+        if (!syltText) {
+          const s = id3SyltText(fd);
+          if (s && s.trim()) syltText = s;
+        }
+      } else {
+        const o = id3TxxxParts(fd);
+        if (
+          o.value && o.value.trim() && !txxxText && /LYRIC|LRC/i.test(o.desc)
+        ) txxxText = o.value;
+      }
+    }
+    if (syltText) return { text: syltText, kind: 'SYLT', ver, found: true };
+    if (txxxText) return { text: txxxText, kind: 'TXXX', ver, found: true };
+    return { text: '', kind: '', ver, found: false };
+  }
+  function id3Join(chunks, total) {
+    const out = new Uint8Array(total);
+    let off = 0;
+    for (let i = 0; i < chunks.length; i++) { out.set(chunks[i], off); off += chunks[i].length; }
+    return out;
+  }
+  async function id3ReadFromUrl(u, signal) {
+    const res = await fetch(u, { signal, cache: 'no-store', redirect: 'follow', mode: 'cors' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    if (!res.body || !res.body.getReader) throw new Error('no-stream');
+    const reader = res.body.getReader();
+    const chunks = [];
+    let total = 0;
+    let tagTotal = 0;
+    let checked = false;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value || !value.length) continue;
+        chunks.push(value);
+        total += value.length;
+        const buf = id3Join(chunks, total);
+        if (!checked && total >= 10) {
+          if (buf[0] !== 0x49 || buf[1] !== 0x44 || buf[2] !== 0x33) throw new Error('no-id3');
+          const ver = buf[3];
+          if (ver < 2 || ver > 4) throw new Error('id3v' + ver);
+          const size = id3SyncSafe(buf, 6);
+          const footer = (ver === 4 && (buf[5] & 0x10)) ? 10 : 0;
+          tagTotal = 10 + size + footer;
+          if (tagTotal > 32 * 1024 * 1024) throw new Error('tag-too-large');
+          if (tagTotal <= 10) throw new Error('empty-tag');
+          checked = true;
+        }
+        if (!checked) continue;
+        const scan = id3Scan(buf, tagTotal);
+        if (scan.needMore) continue;
+        if (scan.found) return { text: scan.text, kind: scan.kind, ver: scan.ver };
+        return { text: '', kind: '', ver: scan.ver, empty: true };
+      }
+      if (checked) {
+        const buf = id3Join(chunks, total);
+        const scan = id3Scan(buf, tagTotal);
+        if (scan.found) return { text: scan.text, kind: scan.kind, ver: scan.ver };
+        return { text: '', kind: '', ver: scan.ver, empty: true };
+      }
+      throw new Error('no-id3');
+    } finally {
+      try { reader.cancel(); } catch (e) {}
+    }
+  }
+  async function id3BestTag(cands, ms) {
+    const list = cands.filter((u, i) => u && cands.indexOf(u) === i).slice(0, 4);
+    if (!list.length) throw new Error('no url');
+    const ctrls = list.map(() => new AbortController());
+    const timer = setTimeout(() => ctrls.forEach((c) => { try { c.abort(); } catch (e) {} }), ms || 8000);
+    try {
+      return await Promise.any(list.map((u, i) => id3ReadFromUrl(u, ctrls[i].signal)));
+    } finally {
+      clearTimeout(timer);
+      ctrls.forEach((c) => { try { c.abort(); } catch (e) {} });
+    }
+  }
+  function id3DataError(e) {
+    const list = (e && e.errors && e.errors.length) ? e.errors : [e];
+    return list.length > 0 && list.every((x) => /^(no-id3|id3v\d|tag-too-large|empty-tag|no-stream)$/.test(String((x && x.message) || x)));
+  }
+  async function embeddedLyrics(t, gen) {
+    if (!t) return null;
+    let cands = candidates(t);
+    if (isAttachment(t.url || '')) {
+      // GitHub 附件（github.com/user-attachments）直连不带 CORS 头，fetch 读标签会失败：优先走代理/镜像
+      const pre = proxied(t.url || '');
+      const ex = mirrorExtra(t.url || '').filter((u) => u !== (t.url || ''));
+      const all = pre.concat(ex, cands);
+      cands = all.filter((u, i) => all.indexOf(u) === i);
+    }
+    cands = cands.slice(0, 4);
+    if (!cands.length) return null;
+    try {
+      const r = await id3BestTag(cands, 8000);
+      if (gen !== state.loadGen) return null;
+      if (r && r.text && r.text.trim()) {
+        lyrDiag('音频内嵌：ID3v2.' + r.ver + ' ' + r.kind + '，' + parseLrc(r.text).length + ' 行');
+        return r.text;
+      }
+      lyrDiag('音频内嵌：文件里没有歌词帧');
+      return null;
+    } catch (e) {
+      if (id3DataError(e)) { lyrDiag('音频内嵌：文件没有 ID3v2 标签或不支持'); return null; }
+      // 读取失败（网络/跨域/限流）：换备用镜像再试一轮原始音频地址
+      const ex = mirrorExtra(t.url || cands[0]).filter((u) => cands.indexOf(u) < 0);
+      if (ex.length) {
+        try {
+          const r2 = await id3BestTag(ex, 8000);
+          if (gen !== state.loadGen) return null;
+          if (r2 && r2.text && r2.text.trim()) {
+            lyrDiag('音频内嵌：ID3v2.' + r2.ver + ' ' + r2.kind + '（备用镜像），' + parseLrc(r2.text).length + ' 行');
+            return r2.text;
+          }
+          lyrDiag('音频内嵌：文件里没有歌词帧');
+          return null;
+        } catch (e2) {
+          lyrDiag('音频内嵌：读取失败（' + (id3DataError(e2) ? '文件没有 ID3v2 标签' : '网络/跨域') + '）');
+          return null;
+        }
+      }
+      lyrDiag('音频内嵌：读取失败（网络/跨域）');
+      return null;
+    }
+  }
+
   async function resolveLyrics(t, gen) {
     // 1) 本机导入/粘贴的优先
     const manual = LS.get(lrcManualKey(t), '');
     if (manual && String(manual).trim()) return { lines: parseLrc(manual), src: '本地导入' };
-    // 2) 歌词分支（显式指定或自动识别的 lyrics 分支）优先，找不到再回退到歌曲所在分支
+    // 2) 音频文件内嵌的歌词（ID3v2 标签）：只读开头标签，读到即用，不再请求歌词分支
+    if (state.embedLrc) {
+      const embedded = await embeddedLyrics(t, gen);
+      if (gen !== state.loadGen) return null;
+      if (embedded) {
+        const embLines = parseLrc(embedded);
+        if (embLines.length) return { lines: embLines, src: '音频内嵌' };
+        lyrDiag('音频内嵌：歌词内容无法解析出行，继续查找外部歌词');
+      }
+    }
+    // 3) 歌词分支（显式指定或自动识别的 lyrics 分支）优先，找不到再回退到歌曲所在分支
     const lbs = dedicatedLyricsBranches();
     lyrDiag('歌词分支：' + (lbs.length ? lbs.join('、') : '未识别') + '；当前分支：' + state.branch);
     const isLyricsSet = {};
@@ -2448,6 +2765,7 @@
     const lines = state.lyr.lines;
     if (!lines.length) {
       lyrBody.innerHTML = '<div class="lyr-hint">这首歌还没有歌词。<br>' +
+        '若音频文件内嵌了歌词（ID3v2 USLT / SYLT）会自动显示；当前没有读到内嵌歌词，也可以用 <code>embed_lyrics.py</code> 把 .lrc / .txt 写进 MP3。<br>' +
         '把 <code>lyrics.json</code> 放进分支根目录，或在 <code>lyrics/</code> 目录放与音乐文件同名（或只写歌名）的 <code>.lrc</code>（<code>.lrc.txt</code> / <code>.txt</code> 扩展名也支持）；' +
         '也可以新建名为 <code>lyrics</code> 的分支专门放歌词（会自动识别）；' +
         '或在歌词分支的 <code>README.md</code> 里写 <code>[歌手 - 歌名.txt](附件链接)</code> 并链接 txt / 内联歌词；' +
@@ -2900,6 +3218,13 @@
     if (state.tracks[state.idx]) ensureLyrics(true);
     renderChips();
     toast(val ? ('歌词分支已设为「' + val + '」') : '歌词分支：自动识别名为 lyrics 的分支');
+  });
+  if ($('#embedLrcChk')) $('#embedLrcChk').addEventListener('change', (e) => {
+    state.embedLrc = !!e.target.checked;
+    LS.set('mp.embedLrc', state.embedLrc);
+    state.tracks.forEach((tr) => { delete tr._lrc; });
+    if (state.tracks[state.idx]) ensureLyrics(true);
+    toast(state.embedLrc ? '优先读取音频内嵌歌词' : '已关闭音频内嵌歌词，改用歌词分支 / 文件');
   });
   window.addEventListener('resize', () => deskApplyPosition());
 
