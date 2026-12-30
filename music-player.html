@@ -44,7 +44,6 @@
   input{font:inherit;color:inherit}
   svg{display:block}
 
-  /* ---------- top bar ---------- */
   .topbar{
     position:sticky;top:0;z-index:30;
     display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;
@@ -103,7 +102,6 @@
   .btn.icon:hover{color:var(--text)}
   .btn.icon svg{width:18px;height:18px}
 
-  /* ---------- layout ---------- */
   .wrap{position:relative;z-index:1;max-width:1120px;margin:0 auto;padding:18px 24px 26px}
 
   .branches{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 16px;min-height:26px}
@@ -135,7 +133,6 @@
   .meta .dot{width:3px;height:3px;border-radius:50%;background:var(--muted-2)}
   #sourceTag{color:var(--muted-2)}
 
-  /* ---------- list ---------- */
   .listhead,.row{
     display:grid;grid-template-columns:52px minmax(0,1fr) 68px;
     align-items:center;gap:12px;
@@ -204,7 +201,6 @@
   .sk{height:46px;border-radius:12px;background:linear-gradient(90deg,rgba(255,255,255,.035),rgba(255,255,255,.07),rgba(255,255,255,.035));background-size:200% 100%;animation:sh 1.4s linear infinite}
   @keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
 
-  /* ---------- player ---------- */
   .player{
     position:fixed;left:0;right:0;bottom:0;z-index:40;
     display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.55fr) minmax(0,.85fr);
@@ -296,7 +292,6 @@
   }
   input[type=range]::-moz-range-thumb{width:11px;height:11px;border:0;border-radius:50%;background:#fff}
 
-  /* ---------- dialog ---------- */
   dialog{
     border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:0;color:var(--text);
     background:linear-gradient(180deg,#0d121c,#080b12);
@@ -336,7 +331,6 @@
   .toast.show{opacity:1;transform:translate(-50%,0)}
   .toast.err{border-color:rgba(255,107,129,.45);color:#ffb3bf}
 
-  /* ---------- lyrics ---------- */
   .now-btn{
     margin-left:auto;flex:none;display:grid;place-items:center;width:30px;height:30px;
     border-radius:9px;color:var(--muted);transition:all .16s;
@@ -399,7 +393,6 @@
   }
 </style>
 <style id="floatCss">
-  /* 桌面悬浮歌词：样式必须自包含，会被复制进独立小窗 */
   .float-card{
     --fc-fs:28px;--fc-color:#eaf6ff;
     display:flex;flex-direction:column;justify-content:center;gap:2px;
@@ -430,7 +423,6 @@
   .fc-color input{width:40px;height:40px;margin:-7px;border:0;padding:0;background:none;cursor:pointer}
 </style>
 <style>
-  /* 内嵌桌面歌词条：QQ 音乐式，透明地浮在页面最上层 */
   #deskBar{
     --dk-fs:28px;--dk-color:#eaf6ff;
     position:fixed;left:50%;bottom:150px;transform:translateX(-50%);
@@ -459,7 +451,6 @@
   }
   #deskBar:hover .dk-ctl,#deskBar.showctl .dk-ctl{opacity:1;visibility:visible}
   #deskBar.locked .dk-ctl{display:none}
-  /* 原生透明桌面歌词状态徽标 */
   .nbadge{display:inline-flex;align-items:center;gap:6px;font-size:12px;letter-spacing:.4px;color:var(--muted);
     border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:4px 10px;transition:all .2s}
   .nbadge::before{content:'';width:7px;height:7px;border-radius:50%;background:#8aa0b8;box-shadow:0 0 0 3px rgba(138,160,184,.12)}
@@ -663,7 +654,6 @@
   </div>
 </div>
 
-<!-- 内嵌桌面歌词条（QQ 音乐式）：浮在页面上层，可拖动 / 锁定穿透 / 调字号颜色 -->
 <div id="deskBar" hidden>
   <div class="dk-cur" id="dkCur">♪</div>
   <div class="dk-next" id="dkNext"></div>
@@ -814,7 +804,6 @@
 (() => {
   'use strict';
 
-  /* ------------------------------ 基础工具 ------------------------------ */
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const audio = $('#audio');
@@ -855,37 +844,36 @@
 
   const AUDIO_RE = /\.(mp3|m4a|aac|flac|wav|ogg|oga|opus|wma|ape|m4b|weba|webm)(?:$|[?#])/i;
   const DEFAULT_PROXY = 'https://gh-proxy.com/';
+  const BRANCH_CACHE_MS = 10 * 60 * 1000;
+  const README_CACHE_MS = 15 * 60 * 1000;
+  const TREE_CACHE_MS = 10 * 60 * 1000;
 
-  /* ------------------------------ 状态 ------------------------------ */
   const state = {
     repo: LS.get('mp.repo', 'yhd-dhy/music'),
     branch: LS.get('mp.branch', 'main'),
-    pref: LS.get('mp.pref', 'auto'),          // auto | direct | proxy
+    pref: LS.get('mp.pref', 'auto'),
     proxy: LS.get('mp.proxy', DEFAULT_PROXY),
     preloadDurations: LS.get('mp.preload', true),
     volume: LS.get('mp.volume', 0.8),
     shuffle: LS.get('mp.shuffle', false),
-    repeat: LS.get('mp.repeat', 'off'),       // off | all | one
+    repeat: LS.get('mp.repeat', 'off'),
     tracks: [],
     view: [],
     idx: -1,
     branchList: [],
-    directOK: null,                            // 直连探测结果
+    directOK: null,
     loadGen: 0,
 
-    /* 随机播放：洗牌袋 + 播放历史 */
     bag: [],
     bagRound: 0,
     hist: [],
 
-    /* 歌词 */
     lyr: { track: null, lines: [], cur: -1, status: 'idle', src: '', pending: false },
     lyrOpen: LS.get('mp.lyrOpen', false),
-    lrcBranch: LS.get('mp.lrcBranch', ''),   // 指定歌词所在分支，留空自动识别 lyrics 分支
+    lrcBranch: LS.get('mp.lrcBranch', ''),
     _lrcBranchResolved: '',
-    embedLrc: LS.get('mp.embedLrc', true),    // 优先读取音频文件内嵌的 ID3v2 歌词
+    embedLrc: LS.get('mp.embedLrc', true),
 
-    /* 桌面歌词 / 悬浮小窗 */
     float: {
       fs: LS.get('mp.float.fs', 28),
       color: LS.get('mp.float.color', '#eaf6ff'),
@@ -893,17 +881,17 @@
       auto: LS.get('mp.float.auto', false)
     },
 
-    /* 内嵌桌面歌词条 */
     desk: {
       show: LS.get('mp.desk.show', true),
       x: LS.get('mp.desk.x', null),
       y: LS.get('mp.desk.y', null)
     }
   };
+  const cachedBranchList = LS.get('mp.bl.' + state.repo, null);
+  if (cachedBranchList && Array.isArray(cachedBranchList.list)) state.branchList = cachedBranchList.list;
 
   const audioState = { playing: false, failed: false, currentSrc: '', cands: [], candIdx: 0, tried: 0 };
 
-  /* ------------------------------ 网络 ------------------------------ */
   function repoParts(full) {
     const p = String(full || '').split('/').filter(Boolean);
     return { owner: p[0] || '', repo: p[1] || '' };
@@ -930,7 +918,6 @@
     }
   }
 
-  // 并发请求多个候选地址，先成功者胜出
   async function anyText(urls, ms) {
     const list = urls.filter((u, i) => u && urls.indexOf(u) === i);
     if (!list.length) throw new Error('no url');
@@ -949,7 +936,6 @@
     }
   }
 
-  // 抓原始字节：用于歌词附件（可能是 GBK 编码，不能先按 UTF-8 解码）
   async function anyBytes(urls, ms) {
     const list = urls.filter((u, i) => u && urls.indexOf(u) === i);
     if (!list.length) throw new Error('no url');
@@ -967,7 +953,6 @@
     }
   }
 
-  // 备用 GitHub 镜像：不同网络能通的不一样，默认通道失败后再加这些前缀重试
   const GH_MIRRORS = [
     'https://gh-proxy.com/',
     'https://ghfast.top/',
@@ -993,7 +978,6 @@
     ghMirrors().forEach((p) => { const m = p + url; if (out.indexOf(m) < 0) out.push(m); });
     return out;
   }
-  // 先用默认通道（直连/CDN/当前代理）并发取；全失败再换备用镜像重试，正常网络不产生多余请求
   async function anyBytesBest(urls, ms) {
     try { return await anyBytes(urls, ms); }
     catch (e) {
@@ -1011,7 +995,6 @@
     }
   }
 
-  // 先按严格 UTF-8 解码；不合法时改用 GBK（记事本旧版保存的中文 txt 常见）
   function decodeTextSmart(buf) {
     if (!buf) return '';
     try {
@@ -1032,76 +1015,162 @@
     proxy: (url) => state.proxy + url
   };
 
-  /* ------------------------------ 探测直连 ------------------------------ */
   async function probeDirect() {
     if (state.directOK !== null) return state.directOK;
-    const cached = LS.get('mp.directok', null);
+    const b = resolveBranchAlias(state.branch);
+    const key = 'mp.directok.' + state.repo + '.' + b;
+    const cached = LS.get(key, null);
     if (cached && Date.now() - cached.t < 12 * 3600 * 1000) {
       state.directOK = cached.ok;
       return state.directOK;
     }
-    const url = 'https://raw.githubusercontent.com/' + state.repo + '/' + state.branch + '/README.md';
+    const url = gh.raw(state.repo, b, 'README.md');
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 4000);
     try {
-      await fetch(url, { method: 'GET', cache: 'no-store', mode: 'cors' });
+      await fetch(url, { method: 'GET', cache: 'no-store', mode: 'cors', signal: ctrl.signal });
       state.directOK = true;
     } catch (e) {
       state.directOK = false;
+    } finally {
+      clearTimeout(timer);
     }
-    LS.set('mp.directok', { ok: state.directOK, t: Date.now() });
+    LS.set(key, { ok: state.directOK, t: Date.now() });
     return state.directOK;
   }
 
-  /* ------------------------------ 读取分支 ------------------------------ */
-  async function fetchReadme(branch, gen) {
-    const repo = state.repo;
-    const paths = ['README.md', 'readme.md', 'Readme.md', 'README.markdown'];
-    for (const p of paths) {
-      if (gen !== state.loadGen) return null;
-      const urls = [
-        gh.raw(repo, branch, p),
-        gh.cdn(repo, branch, p),
-        gh.proxy(gh.raw(repo, branch, p))
-      ];
-      try {
-        const r = await anyText(urls, 9000);
-        return { text: r.text, url: r.url, base: r.url.replace(/[^/]*$/, '') };
-      } catch (e) { /* 尝试下一个文件名 */ }
+  function resolveBranchAlias(name) {
+    const raw = String(name || '').trim() || 'main';
+    if (state.branchList && state.branchList.length) {
+      if (state.branchList.indexOf(raw) >= 0) return raw;
+      const ci = state.branchList.find((n) => String(n).toLowerCase() === raw.toLowerCase());
+      if (ci) return ci;
     }
-    return null;
+    return raw;
   }
 
-  async function fetchTree(branch) {
+  function branchVariants(name) {
+    const list = state.branchList || [];
+    if (list.indexOf(name) >= 0) return [name];
+    const ci = list.find((n) => String(n).toLowerCase() === name.toLowerCase());
+    if (ci) return [ci];
+    const out = [name];
+    [name.toLowerCase(), name.toUpperCase()].forEach((v) => { if (v && out.indexOf(v) < 0) out.push(v); });
+    return out;
+  }
+
+  async function fetchReadme(branch, gen, force) {
     const repo = state.repo;
-    const apiUrl = gh.api('/repos/' + repo + '/git/trees/' + encodeURIComponent(branch) + '?recursive=1');
+    const variants = branchVariants(branch);
+    const keys = variants.map((b) => 'mp.rm.' + repo + '.' + b);
+    const cached = keys.map((k) => LS.get(k, null)).find((v) => v && v.text) || null;
+    if (!force && cached && Date.now() - cached.t < README_CACHE_MS) {
+      return { text: cached.text, url: cached.url, base: cached.base, branch: cached.branch || branch, cached: true };
+    }
+    if (!force) {
+      const neg = keys.map((k) => LS.get(k, null)).find((v) => v && v.none && Date.now() - v.t < README_CACHE_MS);
+      if (neg) return null;
+    }
+    const paths = ['README.md', 'readme.md'];
+    const entries = [];
+    variants.forEach((b) => {
+      paths.forEach((p) => {
+        const raw = gh.raw(repo, b, p);
+        [raw, gh.cdn(repo, b, p), gh.proxy(raw)].forEach((u) => {
+          if (u && !entries.some((e) => e.url === u)) entries.push({ url: u, branch: b });
+        });
+      });
+    });
     try {
-      const r = await anyText([apiUrl, gh.proxy(apiUrl)], 9000);
-      return JSON.parse(r.text);
+      const r = await anyText(entries.map((e) => e.url), 8000);
+      if (gen !== state.loadGen) return null;
+      const hit = entries.find((e) => e.url === r.url);
+      const out = { text: r.text, url: r.url, base: r.url.replace(/[^/]*$/, ''), branch: hit ? hit.branch : branch, cached: false };
+      LS.set('mp.rm.' + repo + '.' + out.branch, { text: out.text, url: out.url, base: out.base, branch: out.branch, t: Date.now() });
+      return out;
     } catch (e) {
-      // GitHub API 拿不到时用 jsDelivr 的文件清单兜底（同样只需一个 GET）
-      try {
-        const flatUrl = 'https://data.jsdelivr.com/v1/package/gh/' + repo + '@' + encodeURIComponent(branch) + '/flat';
-        const r = await anyText([flatUrl, gh.proxy(flatUrl)], 9000);
-        const obj = JSON.parse(r.text);
-        if (obj && Array.isArray(obj.files)) {
-          return { tree: obj.files.map((f) => ({ type: 'blob', path: String(f.name || '').replace(/^\/+/, '') })) };
-        }
-      } catch (e2) {}
+      if (gen !== state.loadGen) return null;
+      if (!cached || !cached.text) {
+        const errs = (e && e.errors) || [];
+        const allHttp = errs.length > 0 && errs.every((x) => x && /^HTTP /.test(String(x.message || x)));
+        if (allHttp) keys.forEach((k) => LS.set(k, { none: true, t: Date.now() }));
+      }
+      if (cached && cached.text) {
+        return { text: cached.text, url: cached.url, base: cached.base, branch: cached.branch || branch, cached: true };
+      }
       return null;
     }
   }
 
-  async function fetchBranches() {
-    const apiUrl = gh.api('/repos/' + state.repo + '/branches?per_page=100');
-    try {
-      const r = await anyText([apiUrl, gh.proxy(apiUrl)], 9000);
-      const arr = JSON.parse(r.text);
-      return Array.isArray(arr) ? arr.map((b) => b.name) : [];
-    } catch (e) {
-      return [];
+  async function fetchTree(branch) {
+    const repo = state.repo;
+    const variants = branchVariants(branch);
+    const keys = variants.map((b) => 'mp.tr.' + repo + '.' + b);
+    const cached = keys.map((k) => LS.get(k, null)).find((v) => v && Array.isArray(v.tree)) || null;
+    if (cached && Date.now() - cached.t < TREE_CACHE_MS) {
+      return { tree: cached.tree, branch: cached.branch || branch, cached: true };
     }
+    const entries = [];
+    const add = (url, b) => { if (url && !entries.some((e) => e.url === url)) entries.push({ url, branch: b }); };
+    variants.forEach((b) => {
+      const apiUrl = gh.api('/repos/' + repo + '/git/trees/' + encodeURIComponent(b) + '?recursive=1');
+      const flatUrl = 'https://data.jsdelivr.com/v1/package/gh/' + repo + '@' + encodeURIComponent(b) + '/flat';
+      add(apiUrl, b);
+      add(gh.proxy(apiUrl), b);
+      add(flatUrl, b);
+      add(gh.proxy(flatUrl), b);
+    });
+    try {
+      const r = await anyText(entries.map((e) => e.url), 8000);
+      const hit = entries.find((e) => e.url === r.url);
+      const b = hit ? hit.branch : branch;
+      const obj = JSON.parse(r.text);
+      let tree = null;
+      if (obj && Array.isArray(obj.tree)) tree = obj.tree;
+      else if (obj && Array.isArray(obj.files)) {
+        tree = obj.files.map((f) => ({ type: 'blob', path: String(f.name || '').replace(/^\/+/, '') }));
+      }
+      if (tree) {
+        LS.set('mp.tr.' + repo + '.' + b, { tree, branch: b, t: Date.now() });
+        return { tree, branch: b, cached: false };
+      }
+    } catch (e) {
+    }
+    if (cached) {
+      return { tree: cached.tree, branch: cached.branch || branch, cached: true };
+    }
+    return null;
   }
 
-  /* ------------------------------ 解析歌单 ------------------------------ */
+  let branchesTask = null;
+  async function fetchBranches(force) {
+    const repo = state.repo;
+    const key = 'mp.bl.' + repo;
+    const cached = LS.get(key, null);
+    if (!force && cached && Array.isArray(cached.list) && cached.list.length && Date.now() - cached.t < BRANCH_CACHE_MS) {
+      return cached.list;
+    }
+    if (branchesTask && branchesTask.repo === repo) return branchesTask.p;
+    const p = (async () => {
+      const apiUrl = gh.api('/repos/' + repo + '/branches?per_page=100');
+      const urls = [apiUrl, gh.proxy(apiUrl)];
+      ghMirrors().forEach((m) => { const u = m + apiUrl; if (urls.indexOf(u) < 0) urls.push(u); });
+      try {
+        const r = await anyText(urls, 8000);
+        const arr = JSON.parse(r.text);
+        const list = Array.isArray(arr) ? arr.map((b) => b.name).filter(Boolean) : [];
+        if (list.length) {
+          LS.set(key, { list, t: Date.now() });
+          return list;
+        }
+      } catch (e) {}
+      return cached && Array.isArray(cached.list) ? cached.list : [];
+    })();
+    branchesTask = { repo, p };
+    p.finally(() => { if (branchesTask && branchesTask.p === p) branchesTask = null; });
+    return p;
+  }
+
   function isAudioName(u) {
     try { return AUDIO_RE.test(new URL(u, 'https://x.invalid/').pathname); } catch (e) { return false; }
   }
@@ -1114,7 +1183,6 @@
   }
 
   function blobToRaw(u) {
-    // github.com/u/r/blob/branch/path -> raw.githubusercontent.com/u/r/branch/path
     const m = u.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/(.+)$/i);
     if (!m) return null;
     return 'https://raw.githubusercontent.com/' + m[1] + '/' + m[2] + '/' + m[3];
@@ -1131,7 +1199,7 @@
   function cleanTitle(raw) {
     let t = String(raw || '').trim();
     t = t.replace(AUDIO_RE, '');
-    t = t.replace(/\s*[（(]\d+[)）]\s*$/g, ''); // 去掉结尾 (1) 之类
+    t = t.replace(/\s*[（(]\d+[)）]\s*$/g, '');
     return t.trim();
   }
 
@@ -1177,16 +1245,13 @@
       found.push({ title, url: u });
     };
 
-    // Markdown 链接
     const mdRe = /\[([^\]\n]{0,200})\]\(\s*<?([^)\s>]{4,})>?(?:\s+"[^"]*")?\s*\)/g;
     let m;
     while ((m = mdRe.exec(text))) push(m[1], m[2]);
 
-    // HTML 链接
     const htmlRe = /<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]{0,200}?)<\/a>/gi;
     while ((m = htmlRe.exec(text))) push(m[2].replace(/<[^>]+>/g, ''), m[1]);
 
-    // 裸链接（没有 markdown 包裹时）
     const bareRe = /(^|[\s(])(https?:\/\/[^\s<>"')\]]{6,})/g;
     while ((m = bareRe.exec(text))) push('', m[2]);
 
@@ -1207,11 +1272,10 @@
     return out;
   }
 
-  /* ------------------------------ 候选播放地址 ------------------------------ */
   function proxied(u) {
     if (!/^https?:/i.test(u)) return [];
     const list = [];
-    if (state.proxy) list.push(state.proxy + u);
+    ghMirrors().forEach((p) => { const m = p + u; if (list.indexOf(m) < 0) list.push(m); });
     return list;
   }
 
@@ -1220,7 +1284,6 @@
     for (const u of (t.alts && t.alts.length ? t.alts : [t.url])) {
       if (!u) continue;
       if (!direct.includes(u)) direct.push(u);
-      // 仓库文件同时给出 jsDelivr 版本，作为直连的补充
       const rawM = u.match(/^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/(.+)$/i);
       if (rawM) {
         const repo = rawM[1] + '/' + rawM[2];
@@ -1242,7 +1305,6 @@
     return directFirst ? direct.concat(proxyUrls) : proxyUrls.concat(direct);
   }
 
-  /* ------------------------------ 渲染 ------------------------------ */
   const listEl = $('#list');
   const emptyEl = $('#empty');
 
@@ -1375,10 +1437,9 @@
     $('#skeleton').style.display = on ? 'flex' : 'none';
   }
 
-  /* ------------------------------ 载入分支 ------------------------------ */
   async function loadBranch(branch, opts) {
     opts = opts || {};
-    branch = String(branch || '').trim() || 'main';
+    branch = resolveBranchAlias(String(branch || '').trim() || 'main');
     const gen = ++state.loadGen;
 
     state.branch = branch;
@@ -1408,25 +1469,40 @@
     renderChips();
 
     try {
-      const readme = await fetchReadme(branch, gen);
+      const adoptBranch = (b) => {
+        if (!b || b === branch) return;
+        branch = b;
+        state.branch = b;
+        LS.set('mp.branch', b);
+        $('#branchInput').value = b;
+        state.directOK = null;
+        state._lrcBranchResolved = dedicatedLyricsBranch();
+        renderChips();
+        probeDirect();
+      };
+      const readme = await fetchReadme(branch, gen, !!opts.manual);
       if (gen !== state.loadGen) return;
+      if (readme) adoptBranch(readme.branch);
 
       let tracks = [];
       let sourceLabel = '';
+      let treeRes = null;
 
       if (readme) {
         tracks = parseReadme(readme.text, readme.base);
         if (tracks.length) {
-          sourceLabel = readme.url.includes('jsdelivr') ? 'jsDelivr' : readme.url.includes('gh-proxy') ? '代理' : 'GitHub';
+          sourceLabel = readme.cached ? '缓存'
+            : readme.url.includes('jsdelivr') ? 'jsDelivr'
+            : readme.url.includes('gh-proxy') ? '代理' : 'GitHub';
         }
       }
 
-      // README 没有歌 → 扫描分支里的音频文件
       if (!tracks.length) {
-        const tree = await fetchTree(branch);
+        treeRes = await fetchTree(branch);
         if (gen !== state.loadGen) return;
-        if (tree && Array.isArray(tree.tree)) {
-          const files = tree.tree
+        if (treeRes && treeRes.branch) adoptBranch(treeRes.branch);
+        if (treeRes && Array.isArray(treeRes.tree)) {
+          const files = treeRes.tree
             .filter((n) => n.type === 'blob' && isAudioName(n.path))
             .map((n) => n.path);
           if (files.length) {
@@ -1436,8 +1512,19 @@
               const enc = p.split('/').map(encodeURIComponent).join('/');
               return makeTrack(p.split('/').pop(), rawBase + enc, [rawBase + enc, cdnBase + enc]);
             });
-            sourceLabel = '仓库文件扫描';
+            sourceLabel = treeRes.cached ? '缓存' : '仓库文件扫描';
           }
+        }
+      }
+
+      if (!tracks.length && !readme && !treeRes && !opts._retried) {
+        let list = state.branchList && state.branchList.length ? state.branchList : [];
+        if (!list.length) list = await fetchBranches(false).catch(() => []);
+        if (gen !== state.loadGen) return;
+        if (list.length) {
+          state.branchList = list;
+          const hit = list.find((n) => String(n).toLowerCase() === branch.toLowerCase());
+          if (hit && hit !== branch) return loadBranch(hit, Object.assign({}, opts, { _retried: true }));
         }
       }
 
@@ -1449,9 +1536,15 @@
       renderNow();
 
       if (!tracks.length) {
-        setStatus('分支为空');
-        $('#emptyTitle').textContent = '「' + branch + '」分支里还没有音乐';
-        $('#emptyDesc').innerHTML = '在 GitHub 上给这个分支添加根目录 <code>README.md</code>（每行 <code>[歌名](音频链接)</code>），或直接提交 <code>.mp3</code> 文件，然后点「载入」刷新。';
+        if (!readme && !treeRes) {
+          setStatus('载入失败');
+          $('#emptyTitle').textContent = '载入失败';
+          $('#emptyDesc').textContent = '连不上 GitHub（可能是网络较慢或被拦截）。请检查网络后点「载入」重试，或换一个分支名。';
+        } else {
+          setStatus('分支为空');
+          $('#emptyTitle').textContent = '「' + branch + '」分支里还没有音乐';
+          $('#emptyDesc').innerHTML = '在 GitHub 上给这个分支添加根目录 <code>README.md</code>（每行 <code>[歌名](音频链接)</code>），或直接提交 <code>.mp3</code> 文件，然后点「载入」刷新。';
+        }
         emptyEl.classList.add('show');
       } else {
         setStatus('来源：' + (sourceLabel || 'README'));
@@ -1464,7 +1557,7 @@
         u.searchParams.set('repo', state.repo);
         u.searchParams.set('branch', branch);
         history.replaceState(null, '', u);
-      } catch (e) { /* file:// 等环境可能禁止改地址栏，忽略 */ }
+      } catch (e) {}
     } catch (e) {
       if (gen !== state.loadGen) return;
       showSkeleton(false);
@@ -1481,7 +1574,6 @@
     await loadBranch(name);
   }
 
-  /* ------------------------------ 播放 ------------------------------ */
   const playIcon = $('#playIcon');
   const pauseIcon = $('#pauseIcon');
 
@@ -1501,7 +1593,7 @@
 
   function candLabel(url) {
     if (!url) return '';
-    if (url.startsWith(state.proxy)) return '代理';
+    if (ghMirrors().some((p) => url.startsWith(p))) return '代理';
     if (url.includes('jsdelivr')) return 'jsDelivr';
     if (url.startsWith('https://raw.githubusercontent.com')) return '直连';
     if (url.includes('github.com/user-attachments')) return '直连';
@@ -1531,7 +1623,6 @@
     if (opts.autoplay !== false) {
       const p = audio.play();
       if (p && p.catch) p.catch((err) => {
-        // 可能是自动播放策略，也可能是真正的加载失败（交给 error 事件）
         if (err && err.name === 'NotAllowedError') {
           audioState.playing = false;
           updatePlayIcon();
@@ -1554,9 +1645,6 @@
     }
   }
 
-  /* ------------------------------ 随机播放：洗牌袋 ------------------------------ */
-  // 每一轮把全部歌曲洗一遍再依次播放，一轮内绝不重复；
-  // 洗牌时排除当前曲，所以切歌瞬间也不会“随机到正在听的这首”。
   function resetShuffle(avoid) {
     const n = state.tracks.length;
     const bag = [];
@@ -1579,7 +1667,6 @@
     const n = state.tracks.length;
     if (!n) return -1;
     if (!state.bag.length) {
-      // 一轮放完：随机 + 循环关 → 停；手动切歌或循环开 → 重洗再来一轮
       if (!manual && state.repeat === 'off' && state.bagRound > 0) return -1;
       resetShuffle(state.idx);
       state.bagRound++;
@@ -1632,7 +1719,6 @@
     updatePlayIcon();
   }
 
-  /* 加载失败：自动换下一个候选地址（直连 ↔ 代理） */
   function onAudioError() {
     const t = state.tracks[state.idx];
     if (!t) return;
@@ -1700,7 +1786,6 @@
 
   audio.addEventListener('volumechange', () => { syncVolumeUI(); });
 
-  /* ------------------------------ 时长预读 ------------------------------ */
   function probeDuration(track, gen) {
     const cands = candidates(track);
     let idx = 0;
@@ -1716,13 +1801,12 @@
         try { a.removeAttribute('src'); a.load(); } catch (e) {}
         resolve(v);
       };
-      timer = setTimeout(() => finish(null), 8000);
+      timer = setTimeout(() => finish(null), 4500);
       const next = () => {
         if (idx >= cands.length || gen !== state.loadGen) return finish(null);
         a.onerror = () => { idx++; next(); };
         a.onloadedmetadata = () => {
           if (isFinite(a.duration) && a.duration > 0) return finish(Math.round(a.duration));
-          // 部分 mp3 需要先 seek 才拿得到总时长
           a.ontimeupdate = () => {
             if (isFinite(a.duration) && a.duration > 0) finish(Math.round(a.duration));
           };
@@ -1736,9 +1820,12 @@
   }
 
   async function preloadDurations(gen) {
-    const queue = state.tracks.filter((t) => !t.duration);
-    for (let i = 0; i < queue.length && i < 80; i++) {
+    const conn = navigator.connection;
+    if (conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || ''))) return;
+    const queue = state.tracks.filter((t) => !t.duration).slice(0, 30);
+    for (let i = 0; i < queue.length; i++) {
       if (gen !== state.loadGen) return;
+      if (audioState.playing) return;
       const t = queue[i];
       if (t.duration) continue;
       const d = await probeDuration(t, gen);
@@ -1751,7 +1838,6 @@
     }
   }
 
-  /* ------------------------------ 进度条交互 ------------------------------ */
   let dragRatio = null;
   const bar = $('#bar');
 
@@ -1781,7 +1867,6 @@
   bar.addEventListener('pointerup', endDrag);
   bar.addEventListener('pointercancel', () => { dragRatio = null; });
 
-  /* ------------------------------ 音量 ------------------------------ */
   function syncVolumeUI() {
     const v = audio.muted ? 0 : audio.volume;
     const pct = Math.round(v * 100);
@@ -1813,7 +1898,6 @@
     syncVolumeUI();
   });
 
-  /* ------------------------------ 按钮 ------------------------------ */
   $('#playBtn').addEventListener('click', userTogglePlay);
   $('#prevBtn').addEventListener('click', () => {
     if (audio.currentTime > 3 && state.idx >= 0) { audio.currentTime = 0; return; }
@@ -1837,7 +1921,6 @@
     $('#repeatIcon').style.display = state.repeat === 'one' ? 'none' : 'block';
   }
 
-  // 开关随机播放；打开时以当前曲为起点重新洗牌，一轮内不重复
   function applyShuffle(on) {
     state.shuffle = !!on;
     LS.set('mp.shuffle', state.shuffle);
@@ -1856,37 +1939,37 @@
     playAt(i);
   });
 
-  /* ------------------------------ 搜索 ------------------------------ */
   let searchTimer = null;
   $('#search').addEventListener('input', () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(renderList, 90);
   });
 
-  /* ------------------------------ 载入入口 ------------------------------ */
   async function doLoad() {
     const repo = normalizeRepo($('#repoInput').value);
-    const branch = ($('#branchInput').value || '').trim() || 'main';
+    const rawBranch = ($('#branchInput').value || '').trim() || 'main';
     if (!repo || !repo.includes('/')) { toast('仓库格式应为 owner/repo', true); return; }
     if (repo !== state.repo) {
       state.repo = repo;
       LS.set('mp.repo', repo);
-      LS.set('mp.directok', { ok: state.directOK, t: 0 }); // 换仓库后重新探测
       state.directOK = null;
-      state.branchList = [];
-      probeDirect();                                     // 后台重新探测，不阻塞载入
+      const cb = LS.get('mp.bl.' + repo, null);
+      state.branchList = cb && Array.isArray(cb.list) ? cb.list : [];
+      probeDirect();
     }
+    const branch = resolveBranchAlias(rawBranch);
+    $('#branchInput').value = branch;
+    const blPromise = fetchBranches(true).catch(() => []);
     await loadBranch(branch, { manual: true });
-    refreshBranchList();
+    applyBranchList(await blPromise);
   }
 
   $('#loadBtn').addEventListener('click', doLoad);
   $('#branchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLoad(); });
   $('#repoInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLoad(); });
 
-  async function refreshBranchList() {
-    const list = await fetchBranches();
-    if (!list.length) { renderChips(); return; }
+  function applyBranchList(list) {
+    if (!list || !list.length) { renderChips(); return; }
     state.branchList = list;
     const dl = $('#branchList');
     dl.innerHTML = '';
@@ -1901,7 +1984,10 @@
     }
   }
 
-  /* ------------------------------ 设置 ------------------------------ */
+  async function refreshBranchList(force) {
+    applyBranchList(await fetchBranches(force));
+  }
+
   const dlg = $('#settings');
 
   $('#gearBtn').addEventListener('click', () => { openSettings(); });
@@ -1958,14 +2044,12 @@
     applyShuffle(e.target.checked);
   });
 
-  /* ------------------------------ 键盘 ------------------------------ */
   document.addEventListener('keydown', (e) => {
     const tag = (e.target && e.target.tagName || '').toLowerCase();
     const typing = tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable);
     if (e.key === '/' && !typing) { e.preventDefault(); $('#search').focus(); return; }
     if (typing || dlg.open) return;
 
-    // 歌词条锁定后鼠标穿透，连按两次 Esc 解锁
     if (e.key === 'Escape' && state.float.locked) {
       const now = Date.now();
       if (now - dkEscAt < 1200) { setDeskLock(false); toast('歌词条已解锁'); }
@@ -2000,7 +2084,6 @@
     }
   });
 
-  /* ------------------------------ 歌词 ------------------------------ */
   const lyrPane = $('#lyrPane');
   const lyrBody = $('#lyrBody');
   const lrcDlg = $('#lrcDlg');
@@ -2026,7 +2109,6 @@
     return s;
   }
 
-  // 歌词文件名候选：音乐文件全名（歌手 - 歌名）优先，其次纯歌名
   function lrcNameKeys(t) {
     const keys = [];
     const add = (s) => {
@@ -2039,7 +2121,6 @@
     return keys;
   }
 
-  // 在 .lrc 索引里优先精确匹配，找不到再按包含关系取最接近的一个
   function matchLrcIndex(idx, keys) {
     if (!idx || !idx.length || !keys || !keys.length) return null;
     for (let ki = 0; ki < keys.length; ki++) {
@@ -2067,7 +2148,6 @@
     return 'mp.lrc.' + state.repo + '.' + ((t && t.title) || '');
   }
 
-  // 标准 LRC 解析；没有时间轴就当作纯文本歌词
   function parseLrc(text) {
     const lines = [];
     if (!text) return lines;
@@ -2116,7 +2196,6 @@
     return hit ? hit.v : null;
   }
 
-  // 歌词分支：显式设置优先；否则自动识别名为 lyrics 的分支
   function dedicatedLyricsBranches() {
     const out = [];
     const add = (b) => { const v = String(b || '').trim(); if (v && out.indexOf(v) < 0) out.push(v); };
@@ -2127,7 +2206,6 @@
       if (String(list[i]).toLowerCase() === 'lyrics') { found = list[i]; break; }
     }
     if (found) add(found);
-    // 分支列表（GitHub API）没拿到时仍然尝试标准的 lyrics 分支；列表拿到了但没有就不猜
     else if (!list.length) add('lyrics');
     return out;
   }
@@ -2135,7 +2213,6 @@
     return dedicatedLyricsBranches()[0] || '';
   }
 
-  // 该歌词分支是否已确认存在（手动指定，或在分支列表里）；false 表示只是猜测
   function lyricsBranchConfirmed(b) {
     if (!b) return false;
     if (String(state.lrcBranch || '').trim() && String(state.lrcBranch).trim().toLowerCase() === String(b).trim().toLowerCase()) return true;
@@ -2166,7 +2243,7 @@
           if (gen !== state.loadGen) return null;
           const obj = JSON.parse(r.text);
           if (obj && typeof obj === 'object') return obj;
-        } catch (e) { /* 试试下一个文件名 */ }
+        } catch (e) {}
       }
       return null;
     })();
@@ -2185,7 +2262,6 @@
       tree.tree.forEach((n) => {
         if (n.type !== 'blob') return;
         const seg = n.path.split('/').pop();
-        // 支持 .lrc 以及 GitHub 更友好的 .lrc.txt / .txt / .lyric / .lrctxt
         if (!/\.(lrc|txt|lyric|lrctxt)$/i.test(seg)) return;
         const norm = normKey(lrcBaseName(seg));
         if (norm) idx.push({ path: n.path, norm });
@@ -2201,7 +2277,6 @@
     if (gen !== state.loadGen) return null;
     const keys = lrcNameKeys(t);
     const hit = matchLrcIndex(idx, keys);
-    // 树索引可用时只按命中路径取文件，不再盲试几十个路径（否则一次切歌要发大量 404 请求，非常慢）
     if (idx) {
       if (!hit) { lyrDiag(branch + '：没有同名的 .lrc / .txt 歌词文件'); return null; }
       const p = hit.path.split('/').map(encodeURIComponent).join('/');
@@ -2224,9 +2299,7 @@
     addName(t.file || '');
     if (t.artist && t.title) addName(t.artist + ' - ' + t.title);
     addName(t.title || '');
-    // 树接口拿不到时只能按名字盲试：只试最常见的 .lrc / .txt，避免几十个 404 把切歌拖慢
     names.forEach((n) => {
-      // lyrics/ 目录 + 同名 txt 放在最可能的位置，尽量少发无效请求
       ['lyrics/' + n + '.lrc', 'lyrics/' + n + '.txt', n + '.lrc', n + '.txt']
         .forEach((p) => { if (p && paths.indexOf(p) < 0) paths.push(p); });
     });
@@ -2238,13 +2311,12 @@
         if (gen !== state.loadGen) return null;
         const txt = decodeTextSmart(buf);
         if (txt && txt.trim()) { lyrDiag('命中歌词文件 ' + branch + '/' + p); return txt; }
-      } catch (e) { /* 试试下一个路径 */ }
+      } catch (e) {}
     }
     lyrDiag(branch + '：树索引不可用，按文件名盲试没有找到歌词');
     return null;
   }
 
-  // 解析歌词分支 README：每个 [歌手 - 歌名.txt](链接) 或标题行开启一段，其后的行是内联 LRC
   const LYR_LINK_RE = /^\s*(?:[-*+]\s+)?\[([^\]]{1,200})\]\(\s*(https?:\/\/[^)\s]+)\s*\)\s*$/;
   const LYR_HEAD_RE = /^\s*#{1,6}\s+(.+?)\s*$/;
   function parseReadmeLyrics(text) {
@@ -2300,7 +2372,7 @@
             lyrDiag('歌词分支 ' + branch + ' README：' + entries.length + ' 条歌词条目');
             return { ok: true, entries };
           }
-        } catch (e) { /* 试试下一个大小写 */ }
+        } catch (e) {}
       }
       lyrDiag('歌词分支 ' + branch + ' 的 README 读取失败');
       return { ok: false, entries: [] };
@@ -2309,7 +2381,6 @@
     return task;
   }
 
-  // 从歌词分支 README 匹配当前歌曲：优先抓链接指向的原始 txt（保留 GBK 原编码），内联 LRC 兜底
   async function lyricsFromReadme(t, gen, branch) {
     const info = await loadReadmeLyrics(branch, gen);
     if (gen !== state.loadGen) return null;
@@ -2341,9 +2412,6 @@
     return inlineUsable ? inline : null;
   }
 
-  /* ------------------------------ 音频内嵌歌词（ID3v2） ------------------------------ */
-  // 读取 MP3/M4A(MP4) 开头标签里的歌词，只读标签字节，读到 USLT 立即停止，不下载整首音频。
-  // 支持 ID3v2.2/2.3/2.4：USLT/ULT 非同步歌词、SYLT/SLT 同步歌词、TXXX/TXX 描述含 LYRICS/LRC 的歌词。
   function id3Be32(b, o) {
     return (b[o] * 0x1000000) + (b[o + 1] * 0x10000) + (b[o + 2] * 0x100) + b[o + 3];
   }
@@ -2383,7 +2451,6 @@
     }
     return s.replace(/\u0000+$/, '');
   }
-  // 找到以 0（UTF-16 为两个 0）结尾的字符串后正文的起点；找不到返回 -1
   function id3Term(enc, b, start) {
     const two = enc === 1 || enc === 2;
     if (two) {
@@ -2438,7 +2505,6 @@
     }
     return out.join('\n');
   }
-  // 扫描已有字节：找到歌词返回 found；未读完一个帧返回 needMore（继续读流）；标签读完无歌词返回空
   function id3Scan(buf, tagTotal) {
     const H = 10;
     if (buf.length < H) return { needMore: true };
@@ -2477,7 +2543,7 @@
         if (pk) return pk;
         return complete ? { text: '', kind: '', ver, found: false } : { needMore: true };
       }
-      if (body[p] === 0) break; // 填充区
+      if (body[p] === 0) break;
       let id;
       let fsize;
       let fflags = 0;
@@ -2598,7 +2664,6 @@
     if (!t) return null;
     let cands = candidates(t);
     if (isAttachment(t.url || '')) {
-      // GitHub 附件（github.com/user-attachments）直连不带 CORS 头，fetch 读标签会失败：优先走代理/镜像
       const pre = proxied(t.url || '');
       const ex = mirrorExtra(t.url || '').filter((u) => u !== (t.url || ''));
       const all = pre.concat(ex, cands);
@@ -2617,7 +2682,6 @@
       return null;
     } catch (e) {
       if (id3DataError(e)) { lyrDiag('音频内嵌：文件没有 ID3v2 标签或不支持'); return null; }
-      // 读取失败（网络/跨域/限流）：换备用镜像再试一轮原始音频地址
       const ex = mirrorExtra(t.url || cands[0]).filter((u) => cands.indexOf(u) < 0);
       if (ex.length) {
         try {
@@ -2640,10 +2704,8 @@
   }
 
   async function resolveLyrics(t, gen) {
-    // 1) 本机导入/粘贴的优先
     const manual = LS.get(lrcManualKey(t), '');
     if (manual && String(manual).trim()) return { lines: parseLrc(manual), src: '本地导入' };
-    // 2) 音频文件内嵌的歌词（ID3v2 标签）：只读开头标签，读到即用，不再请求歌词分支
     if (state.embedLrc) {
       const embedded = await embeddedLyrics(t, gen);
       if (gen !== state.loadGen) return null;
@@ -2653,7 +2715,6 @@
         lyrDiag('音频内嵌：歌词内容无法解析出行，继续查找外部歌词');
       }
     }
-    // 3) 歌词分支（显式指定或自动识别的 lyrics 分支）优先，找不到再回退到歌曲所在分支
     const lbs = dedicatedLyricsBranches();
     lyrDiag('歌词分支：' + (lbs.length ? lbs.join('、') : '未识别') + '；当前分支：' + state.branch);
     const isLyricsSet = {};
@@ -2667,7 +2728,6 @@
       const isLyricsBranch = !!isLyricsSet[b];
       const lbConfirmed = lyricsBranchConfirmed(b);
       let readmeOk = false;
-      // 2a) 歌词分支 README：一次请求拿到整张歌词链接表（链接 txt 附件或内联 LRC），最快最常用
       if (isLyricsBranch) {
         const readmeText = await lyricsFromReadme(t, gen, b);
         if (gen !== state.loadGen) return null;
@@ -2676,13 +2736,10 @@
         if (gen !== state.loadGen) return null;
         readmeOk = !!(info && info.ok);
       }
-      // 猜测出来的 lyrics 分支（分支列表没拿到）：README 都读不到说明分支不存在，跳过避免大量无效请求
       if (isLyricsBranch && !lbConfirmed && !readmeOk) continue;
-      // 2b) 分支里的 .lrc / .txt 文件（歌词分支里直接放同名 txt 最稳，不依赖附件外链）
       const fileText = await fetchLrcFile(t, gen, b);
       if (gen !== state.loadGen) return null;
       if (fileText) return { lines: parseLrc(fileText), src: tag + '歌词文件' };
-      // 2c) 分支根目录 lyrics.json
       if (isLyricsBranch && !lbConfirmed) continue;
       const json = await loadLyricsJson(b, gen);
       if (gen !== state.loadGen) return null;
@@ -2692,7 +2749,6 @@
     return { lines: [], src: '' };
   }
 
-  // 歌词查找诊断（显示在空歌词提示里，也打到控制台），方便远程排查是哪一步断了
   function lyrDiag(msg) {
     try {
       if (!state.lyr.diag) state.lyr.diag = [];
@@ -2791,7 +2847,6 @@
     tickLyrics(true);
   }
 
-  // 当前应高亮的行（没有时间轴时返回 -1）
   function currentLineIndex() {
     const lines = state.lyr.lines;
     if (!lines.length) return -1;
@@ -2912,7 +2967,6 @@
     reader.readAsText(f, 'utf-8');
   });
 
-  /* ------------------------------ 桌面悬浮歌词 ------------------------------ */
   const floatCard = $('#floatCard');
   const fcEl = {
     title: $('#fcTitle'),
@@ -2932,7 +2986,6 @@
     floatCard.style.setProperty('--fc-fs', state.float.fs + 'px');
     floatCard.style.setProperty('--fc-color', state.float.color);
     fcEl.color.value = state.float.color;
-    // 内嵌歌词条：字号 / 颜色 / 锁定
     const bar = $('#deskBar');
     if (bar) {
       bar.style.setProperty('--dk-fs', state.float.fs + 'px');
@@ -3029,7 +3082,7 @@
         } catch (e) {}
         toast('桌面歌词已打开：窗口始终置顶，可拖到任意位置，窗口内可直接播放 / 暂停 / 切歌');
         return;
-      } catch (e) { /* 退回普通弹出窗口 */ }
+      } catch (e) {}
     }
     let w = null;
     try {
@@ -3078,7 +3131,6 @@
   $('#fcPlus').addEventListener('click', () => { state.float.fs = clampFs(state.float.fs + 2); applyFloatStyle(); });
   $('#fcColor').addEventListener('input', (e) => { state.float.color = e.target.value; applyFloatStyle(); });
 
-  /* ------------------------------ 内嵌桌面歌词条 ------------------------------ */
   const dkEl = {
     bar: $('#deskBar'),
     cur: $('#dkCur'),
@@ -3155,7 +3207,6 @@
     deskPersist();
   }
 
-  // 拖动歌词条（锁定后 pointer-events:none，自然拖不动）
   dkEl.bar.addEventListener('pointerdown', (e) => {
     if (state.float.locked || e.button !== 0) return;
     if (e.target.closest('button,input,label')) return;
@@ -3188,7 +3239,6 @@
     setDeskLock(!state.float.locked);
   });
 
-  // 歌词条控制
   $('#dkPrev').addEventListener('click', () => step(-1));
   $('#dkPlay').addEventListener('click', () => togglePlay());
   $('#dkNextBtn').addEventListener('click', () => step(1));
@@ -3201,7 +3251,6 @@
     toast('歌词条已隐藏，按 W 或到设置里重新打开');
   });
 
-  // 设置弹窗里的歌词条控制
   $('#deskShowChk').addEventListener('change', (e) => setDeskShow(e.target.checked));
   $('#deskResetPos').addEventListener('click', deskResetPosition);
   $('#deskFs').addEventListener('input', (e) => { state.float.fs = +e.target.value; applyFloatStyle(); });
@@ -3228,7 +3277,6 @@
   });
   window.addEventListener('resize', () => deskApplyPosition());
 
-  /* ------------------------------ 透明桌面歌词（原生程序） ------------------------------ */
   const NATIVE_BASE = 'http://127.0.0.1:8765/';
   const nativeState = { enabled: false, connected: false, timer: 0, lastKey: '' };
 
@@ -3243,7 +3291,6 @@
     els.badge.classList.toggle('on', !!nativeState.connected);
   }
 
-  // 推送的歌词行与桌面歌词条完全同源，保证「准」
   function nativePayload() {
     const t = state.tracks[state.idx] || null;
     const f = floatLines();
@@ -3279,7 +3326,6 @@
     });
   }
 
-  // 服务端队列里的命令是字符串："next" / "prev" / "toggle" / "fs:30" / "color:#ffcc66"
   function nativeHandleCmd(raw) {
     if (!raw) return;
     const cmd = typeof raw === 'string' ? raw : String(raw.cmd || '');
@@ -3369,7 +3415,6 @@
     toast('桌面歌词已连接：窗口始终置顶，可拖动，窗口内可直接播放 / 暂停 / 切歌');
   }
 
-  // 「桌面歌词」按钮：先探测是否在运行；没运行就通过 desklyrics:// 协议拉起 桌面歌词.exe。
   async function launchNativeLyrics(btn) {
     if (nativeLaunching) return;
     nativeLaunching = true;
@@ -3393,7 +3438,6 @@
       }
       if (ok) { finishNativeLaunch(); return; }
       toast('没能启动「桌面歌词.exe」：请先在这台电脑上双击一次 桌面歌词.exe（首次运行会自动登记网页启动协议），再回到页面点「桌面歌词」；已改用页面内歌词显示', true);
-      // 没有 exe 时不让用户两手空空：自动打开页面内歌词条和歌词面板
       setDeskShow(true);
       setLyricsOpen(true);
       ensureLyrics();
@@ -3417,7 +3461,6 @@
     nativePush(true);
   });
 
-  /* ------------------------------ 系统媒体控制 ------------------------------ */
   function syncMediaSession() {
     if (!('mediaSession' in navigator)) return;
     const t = state.tracks[state.idx];
@@ -3435,7 +3478,6 @@
     } catch (e) {}
   }
 
-  /* ------------------------------ 初始化 ------------------------------ */
   async function init() {
     const params = new URLSearchParams(location.search);
     const urlRepo = params.get('repo');
@@ -3456,8 +3498,9 @@
     if (LS.get('mp.native.on', false)) nativeStart();
 
     probeDirect();
+    const blPromise = fetchBranches(false).catch(() => []);
     await loadBranch(state.branch);
-    refreshBranchList();
+    applyBranchList(await blPromise);
   }
 
   init();
